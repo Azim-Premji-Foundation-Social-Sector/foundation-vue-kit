@@ -13,7 +13,11 @@
   "login_page_style",
   "column_break_login",
   "login_headline",
-  "login_description"
+  "login_description",
+  "section_break_home",
+  "home_layout",
+  "column_break_home",
+  "hide_unreadable_items"
  ],
  "fields": [
   {
@@ -74,6 +78,30 @@
    "fieldname": "login_description",
    "fieldtype": "Small Text",
    "label": "Login Description"
+  },
+  {
+   "fieldname": "section_break_home",
+   "fieldtype": "Section Break",
+   "label": "Home Screen"
+  },
+  {
+   "default": "Cards",
+   "description": "Cards: each module is a card of tiles. Desktop icons: one icon per module, opening it with its sidebar. Desktop icons (drill-down): one icon per module, opening a screen with one icon per form.",
+   "fieldname": "home_layout",
+   "fieldtype": "Select",
+   "label": "Home Layout",
+   "options": "Cards\nDesktop icons\nDesktop icons (drill-down)"
+  },
+  {
+   "fieldname": "column_break_home",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Hide Link items whose DocType the user is not allowed to read.",
+   "fieldname": "hide_unreadable_items",
+   "fieldtype": "Check",
+   "label": "Hide Items the User Cannot Read"
   }
  ],
  "grid_page_length": 50,

@@ -3,7 +3,7 @@ from frappe.website.page_renderers.base_renderer import BaseRenderer
 from frappe.website.page_renderers.template_page import TemplatePage
 
 SPA_ENTRY_PAGE = "home"
-SPA_PAGES = {"home", "login", "app-settings"}
+SPA_PAGES = {"home", "login", "app-settings", "nwp-dashboard", "module"}
 
 
 def get_doctype_routes() -> set[str]:

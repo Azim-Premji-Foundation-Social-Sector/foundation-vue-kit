@@ -62,6 +62,12 @@
 						:debounce="300"
 					/>
 				</div>
+				<Badge
+					v-for="(value, key) in urlFilters"
+					:key="key"
+					theme="blue"
+					:label="`${key}: ${value}`"
+				/>
 				<Button v-if="hasActiveFilters" variant="ghost" @click="clearAllFilters"
 					>Clear filters</Button
 				>
@@ -208,6 +214,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+	Badge,
 	Button,
 	Checkbox,
 	ErrorMessage,
@@ -296,8 +303,20 @@ function quickFilterOptions(field) {
 const quickFilters = reactive({});
 const searchQuery = ref("");
 
+// ?fieldname=value in the URL (the Connections strip on a record's form links
+// here) shows only the records whose field equals that value. Only the
+// doctype's own fields count, so a stray query parameter is ignored.
+const urlFilters = computed(() => {
+	const known = new Set(allFields.value.map((f) => f.fieldname));
+	return Object.fromEntries(
+		Object.entries(route.query).filter(
+			([key, value]) => known.has(key) && typeof value === "string" && value !== ""
+		)
+	);
+});
+
 const listFilters = computed(() => {
-	const result = {};
+	const result = { ...urlFilters.value };
 	for (const field of quickFilterFields.value) {
 		const value = quickFilters[field.fieldname];
 		if (value == null || value === "") continue;
@@ -314,6 +333,7 @@ const hasActiveFilters = computed(() => Object.keys(listFilters.value).length > 
 function clearAllFilters() {
 	for (const key of Object.keys(quickFilters)) delete quickFilters[key];
 	searchQuery.value = "";
+	if (Object.keys(urlFilters.value).length) router.replace({ query: {} });
 }
 
 // --- Sort -------------------------------------------------------------------
@@ -379,6 +399,9 @@ const pageResource = useCall({
 	params: () => listParams(0),
 	immediate: false,
 });
+// Declared before moreResource: its params() reads allRows while the page is
+// being set up, so allRows must already exist.
+const allRows = computed(() => [...(pageResource.data || []), ...moreRows.value]);
 const moreResource = useCall({
 	url: `/api/v2/document/${props.doctype}`,
 	method: "GET",
@@ -392,7 +415,6 @@ const countResource = useCall({
 	immediate: false,
 });
 
-const allRows = computed(() => [...(pageResource.data || []), ...moreRows.value]);
 const totalCount = computed(() => countResource.data ?? allRows.value.length);
 const canLoadMore = computed(() => allRows.value.length < totalCount.value);
 // An aborted request (a newer one replaced it) is not an error worth showing.

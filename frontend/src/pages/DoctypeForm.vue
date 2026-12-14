@@ -1,5 +1,17 @@
 <template>
 	<AppLayout>
+		<!-- An app hook is waiting on something (form.freeze in hooks/formHooks.js):
+      block the form with its message, as desk's freeze does. -->
+		<div
+			v-if="busyMessage"
+			class="fixed inset-0 z-50 flex items-center justify-center bg-black/20"
+			role="status"
+			aria-live="polite"
+		>
+			<div class="rounded-md bg-surface-white px-4 py-3 text-sm text-ink-gray-8 shadow-lg">
+				{{ busyMessage }}
+			</div>
+		</div>
 		<PageHeader>
 			<template #title>
 				<div class="flex flex-wrap items-center gap-2">
@@ -42,6 +54,12 @@
 				>
 			</template>
 		</PageHeader>
+
+		<FormConnections
+			v-if="!isNew && !loadError && loaded && metaResource.data?.links?.length"
+			:name="name"
+			:links="metaResource.data.links"
+		/>
 
 		<div
 			v-if="
@@ -164,6 +182,7 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import ChildTable from "@/components/ChildTable.vue";
 import FormTabSections from "@/components/FormTabSections.vue";
+import FormConnections from "@/components/FormConnections.vue";
 import { useMeta, useFormFields, useFormTabs, useTableFields } from "@/data/useMeta";
 import { linkTitle, ensureTitlesForRows } from "@/data/linkTitles";
 import { setPageTitle } from "@/data/pageTitle";
@@ -171,6 +190,7 @@ import { childTableErrors } from "@/utils/childRows";
 import { defaultValues } from "@/utils/defaults";
 import { evaluateDependsOn } from "@/utils/dependsOn";
 import { getValidatorForField } from "@/utils/validation";
+import { getFormHooks } from "@/hooks/formHooks";
 
 const props = defineProps({
 	doctype: { type: String, required: true },
@@ -262,6 +282,162 @@ const recordTitle = computed(() => {
 });
 watchEffect(() => setPageTitle(isNew ? `New ${doctype}` : recordTitle.value));
 
+// --- Field changes: fetch_from and app hooks -----------------------------------
+// What the form hands to an app's hooks (see hooks/formHooks.js).
+const FETCH_DEPTH_LIMIT = 4;
+
+// Messages from form.freeze(); the newest one is shown.
+const busyMessages = ref([]);
+const busyMessage = computed(() => busyMessages.value.at(-1)?.message || "");
+// Entries are matched by id: once stored in a ref they are wrapped by Vue, so
+// comparing the object itself with the one created here would never match and
+// the message would stay on screen for good.
+let nextBusyId = 0;
+function freeze(message) {
+	const id = nextBusyId++;
+	busyMessages.value = [...busyMessages.value, { id, message }];
+	return () => {
+		busyMessages.value = busyMessages.value.filter((e) => e.id !== id);
+	};
+}
+
+const formContext = {
+	doctype,
+	isNew,
+	doc: values,
+	getValue: (fieldname) => values[fieldname],
+	setValue: (fieldname, value) => setValue(fieldname, value),
+	call: (method, args) => call(method, args),
+	freeze,
+};
+
+// The value each field had when last seen, so the watcher below tells a real
+// change (typed or set by code) from a reload, and never reports one twice.
+const lastSeen = {};
+function syncLastSeen() {
+	for (const field of fields.value) lastSeen[field.fieldname] = values[field.fieldname];
+}
+
+// `fetch_from` is "linkfield.sourcefield": when linkfield changes, copy that
+// field of the linked record here, as desk does. { linkfield: [{ target,
+// source, ifEmpty }] }
+const fetchTargets = computed(() => {
+	const map = {};
+	for (const field of metaResource.data?.fields || []) {
+		const [linkField, ...rest] = (field.fetch_from || "").split(".");
+		if (!linkField || !rest.length) continue;
+		(map[linkField] ||= []).push({
+			target: field.fieldname,
+			source: rest.join("."),
+			ifEmpty: !!field.fetch_if_empty,
+		});
+	}
+	return map;
+});
+
+async function runFetchFrom(fieldname, value, depth) {
+	const targets = fetchTargets.value[fieldname];
+	if (!targets || depth >= FETCH_DEPTH_LIMIT) return;
+	const linkField = fields.value.find((f) => f.fieldname === fieldname);
+	const linkDoctype =
+		linkField?.fieldtype === "Dynamic Link" ? values[linkField.options] : linkField?.options;
+	if (!linkDoctype) return;
+
+	if (!value) {
+		// Link cleared: so are the values copied from it.
+		for (const t of targets) await setValue(t.target, null, depth + 1);
+		return;
+	}
+	let row;
+	try {
+		row = await call("frappe.client.get_value", {
+			doctype: linkDoctype,
+			filters: value,
+			fieldname: JSON.stringify([...new Set(targets.map((t) => t.source))]),
+		});
+	} catch (error) {
+		console.error("fetch_from failed", fieldname, error);
+		return;
+	}
+	// The user picked something else while this was loading.
+	if (!row || values[fieldname] !== value) return;
+	for (const t of targets) {
+		if (t.ifEmpty && values[t.target]) continue;
+		await setValue(t.target, row[t.source] ?? null, depth + 1);
+	}
+}
+
+// A server error carries its message in `messages` (HTML); a script error in `message`.
+function hookErrorMessage(error) {
+	return String(error?.messages?.[0] || error?.message || "Something went wrong").replace(
+		/<[^>]+>/g,
+		""
+	);
+}
+
+async function handleChange(fieldname, value, depth = 0) {
+	lastSeen[fieldname] = value;
+	await runFetchFrom(fieldname, value, depth);
+	for (const hooks of getFormHooks(doctype)) {
+		const handler = hooks.onChange?.[fieldname];
+		if (!handler) continue;
+		try {
+			await handler(formContext, value);
+		} catch (error) {
+			console.error(`onChange hook for ${doctype}.${fieldname} failed`, error);
+			toast.error(hookErrorMessage(error));
+		}
+	}
+}
+
+// Sets a field and resolves once its own handlers have run, so one change can
+// be chained after another.
+async function setValue(fieldname, value, depth = 0) {
+	if (values[fieldname] === value) return;
+	values[fieldname] = value;
+	await handleChange(fieldname, value, depth);
+}
+
+watch(
+	() => fields.value.map((f) => values[f.fieldname]),
+	(current) => {
+		if (!loaded.value) return;
+		fields.value.forEach((field, i) => {
+			if (current[i] !== lastSeen[field.fieldname])
+				handleChange(field.fieldname, current[i]);
+		});
+	}
+);
+
+// A new record can start with a link already filled in (a default, or
+// ?prid=... from a Connections "+"). Nothing "changes" then, so fetch_from has
+// to be run for those links by hand, as desk does when it opens such a form.
+async function fetchForPrefilledLinks() {
+	for (const fieldname of Object.keys(fetchTargets.value)) {
+		if (values[fieldname]) await runFetchFrom(fieldname, values[fieldname], 0);
+	}
+}
+
+async function startNewRecord() {
+	await fetchForPrefilledLinks();
+	await runOnLoadHooks();
+}
+
+let onLoadRan = false;
+async function runOnLoadHooks() {
+	if (onLoadRan) return;
+	onLoadRan = true;
+	for (const hooks of getFormHooks(doctype)) {
+		if (!hooks.onLoad) continue;
+		try {
+			await hooks.onLoad(formContext);
+		} catch (error) {
+			console.error(`onLoad hook for ${doctype} failed`, error);
+			toast.error(hookErrorMessage(error));
+		}
+	}
+}
+
 // --- Loading ------------------------------------------------------------------
 // Child rows are copied, not shared: editing a row must not mutate the loaded
 // doc itself (which would re-fire this watcher and reload over unsaved edits).
@@ -278,8 +454,10 @@ if (existingDoc) {
 		(doc) => {
 			if (!doc) return;
 			loadValues(doc);
+			syncLastSeen();
 			loaded.value = true;
 			nextTick(markClean);
+			runOnLoadHooks();
 		},
 		{ immediate: true, deep: true }
 	);
@@ -296,8 +474,10 @@ if (existingDoc) {
 			}
 			for (const table of tableFields.value) start[table.fieldname] = [];
 			loadValues(start);
+			syncLastSeen();
 			loaded.value = true;
 			nextTick(markClean);
+			startNewRecord();
 		},
 		{ immediate: true }
 	);

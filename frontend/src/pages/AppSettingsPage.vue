@@ -18,6 +18,23 @@
 		<template v-else>
 			<ErrorMessage :message="error" />
 
+			<h2 class="mb-2 text-base font-medium text-ink-gray-9">Home screen</h2>
+			<div class="mb-8 grid items-end gap-4 sm:grid-cols-2">
+				<FormControl
+					v-model="homeLayout"
+					type="select"
+					label="Home Layout"
+					:options="['Cards', 'Desktop icons', 'Desktop icons (drill-down)']"
+					description="Cards: each module is a card of tiles. Desktop icons: one icon per module, opening it with its sidebar. Drill-down: one icon per module, opening a screen with one icon per form."
+				/>
+				<FormControl
+					v-model="hideUnreadable"
+					type="checkbox"
+					label="Hide items the user cannot read"
+				/>
+			</div>
+
+			<h2 class="mb-2 text-base font-medium text-ink-gray-9">Login page</h2>
 			<div class="mb-6 grid gap-4 sm:grid-cols-2">
 				<FormControl v-model="loginHeadline" type="text" label="Login Headline" />
 				<FormControl v-model="loginDescription" type="text" label="Login Description" />
@@ -71,6 +88,8 @@ import { Button, ErrorMessage, FormControl, Skeleton, call } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import LucideIcon from "@/components/LucideIcon.vue";
+import { brandingResource } from "@/data/branding";
+import { modulesResource } from "@/data/modules";
 import { setPageTitle } from "@/data/pageTitle";
 
 setPageTitle("App Settings");
@@ -101,6 +120,8 @@ const error = ref(null);
 const selectedStyle = ref(1);
 const loginHeadline = ref("");
 const loginDescription = ref("");
+const homeLayout = ref("Cards");
+const hideUnreadable = ref(false);
 const previewUrl = `${window.location.origin}/login`;
 
 onMounted(async () => {
@@ -109,6 +130,8 @@ onMounted(async () => {
 		selectedStyle.value = parseInt((doc.login_page_style || "1").split(" ", 1)[0], 10) || 1;
 		loginHeadline.value = doc.login_headline || "";
 		loginDescription.value = doc.login_description || "";
+		homeLayout.value = doc.home_layout || "Cards";
+		hideUnreadable.value = !!doc.hide_unreadable_items;
 	} catch (e) {
 		error.value = e;
 	} finally {
@@ -128,8 +151,12 @@ async function save() {
 				login_page_style: `${style.value} - ${style.label}`,
 				login_headline: loginHeadline.value,
 				login_description: loginDescription.value,
+				home_layout: homeLayout.value,
+				hide_unreadable_items: hideUnreadable.value ? 1 : 0,
 			},
 		});
+		brandingResource.reload?.();
+		modulesResource.reload?.();
 	} catch (e) {
 		error.value = e;
 	} finally {

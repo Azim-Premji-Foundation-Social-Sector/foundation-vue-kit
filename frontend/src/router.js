@@ -21,9 +21,20 @@ const routes = [
 		component: () => import("@/pages/Home.vue"),
 	},
 	{
+		path: "/nwp-dashboard",
+		name: "NwpDashboard",
+		component: () => import("@/pages/NwpDashboard.vue"),
+	},
+	{
 		path: "/app-settings",
 		name: "AppSettings",
 		component: () => import("@/pages/AppSettingsPage.vue"),
+	},
+	// Drill-down home layout: one screen of icons (one per form) for a module.
+	{
+		path: "/module/:moduleName",
+		name: "ModuleIcons",
+		component: () => import("@/pages/ModuleIcons.vue"),
 	},
 	// Generic metadata-driven pages for any doctype listed in an App Module
 	// Setting (or a settings doctype). The guard below resolves :doctypeRoute to

@@ -46,3 +46,11 @@ export const activeModule = ref(null);
 export function setActiveModule(mod) {
 	activeModule.value = mod;
 }
+
+// A Page item may point at a Desk page (route "desk/nwp-dashboard"); the SPA router cannot open those, so they leave the app.
+export const isDeskPath = (path) => typeof path === "string" && /^\/(desk|app)(\/|$)/.test(path);
+
+export function openPath(router, path) {
+	if (isDeskPath(path)) window.location.assign(path);
+	else router.push(path);
+}

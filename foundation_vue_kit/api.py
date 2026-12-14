@@ -37,6 +37,7 @@ def get_app_branding():
 		"app_name": settings.app_name or "Foundation Vue Kit",
 		"app_logo": settings.app_logo or None,
 		"app_logo_dark": settings.app_logo_dark or settings.app_logo or None,
+		"home_layout": settings.home_layout or "Cards",
 	}
 
 
@@ -63,6 +64,9 @@ def get_app_modules():
 
 	user_roles = set(frappe.get_roles())
 	names = frappe.get_all("App Module Setting", pluck="name", order_by="sort_order asc")
+	app_settings = frappe.get_cached_doc("App Setting")
+	icon_layout = app_settings.home_layout == "Desktop icons"  # the drill-down layout shows no sidebar
+	hide_unreadable = bool(app_settings.hide_unreadable_items)
 
 	modules = []
 	for name in names:
@@ -74,6 +78,8 @@ def get_app_modules():
 			kind = item.item_type or "Link"
 			if kind == "Link":
 				if not item.doctype_name:
+					continue
+				if hide_unreadable and not frappe.has_permission(item.doctype_name, "read"):
 					continue
 				items.append(
 					{
@@ -110,7 +116,7 @@ def get_app_modules():
 				"description": module_doc.description or "",
 				"icon": module_doc.icon or "file-text",
 				"color": module_doc.color or "Blue",
-				"sidebar": bool(module_doc.use_sidebar),
+				"sidebar": bool(module_doc.use_sidebar) or icon_layout,
 				"items": items,
 				"doctypes": doctypes,
 			}
@@ -138,6 +144,18 @@ def get_settings_entries():
 			}
 		)
 	return entries
+
+
+@frappe.whitelist()
+def get_create_permissions(doctypes: str):
+	"""Which of `doctypes` (a JSON list) the current user may create, as
+	{ doctype: bool }. frappe.client.has_permission only checks one existing
+	record, so a "New" button that is not tied to a record needs this."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+	names = [d for d in (frappe.parse_json(doctypes) or []) if isinstance(d, str)][:50]
+	return {d: bool(frappe.db.exists("DocType", d) and frappe.has_permission(d, "create")) for d in names}
 
 
 @frappe.whitelist()

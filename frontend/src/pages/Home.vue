@@ -19,6 +19,23 @@
 		>
 			No modules yet. Add an App Module Setting to put doctypes on Home.
 		</div>
+		<!-- App Setting > Home Layout = Desktop icons: one icon per module. -->
+		<div v-else-if="iconLayout" class="mx-auto max-w-5xl">
+			<h2 class="mb-3 text-sm font-medium text-ink-gray-6">Your modules</h2>
+			<div
+				class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5"
+			>
+				<IconTile
+					v-for="card in iconCards"
+					:key="card.key"
+					:icon="card.icon"
+					:label="card.label"
+					:hint="card.hint"
+					:tint="card.look.icon"
+					@click="card.open()"
+				/>
+			</div>
+		</div>
 		<!-- One card per App Module Setting, tinted by its colour. -->
 		<div v-else class="grid items-start gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
 			<section
@@ -77,11 +94,13 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { Skeleton } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
 import HomeTile from "@/components/HomeTile.vue";
+import IconTile from "@/components/IconTile.vue";
 import LucideIcon from "@/components/LucideIcon.vue";
-import { modulesResource, setActiveModule } from "@/data/modules";
+import { modulesResource, openPath, setActiveModule } from "@/data/modules";
 import { openMobileMenu } from "@/data/mobileMenu";
 import { setPageTitle } from "@/data/pageTitle";
 import { session } from "@/data/session";
+import { brandingResource } from "@/data/branding";
 
 setPageTitle("Home");
 
@@ -156,17 +175,43 @@ const cards = computed(() =>
 		.filter((card) => card.tiles.length)
 );
 
+const iconLayout = computed(() =>
+	["Desktop icons", "Desktop icons (drill-down)"].includes(brandingResource.data?.home_layout)
+);
+const drillDown = computed(
+	() => brandingResource.data?.home_layout === "Desktop icons (drill-down)"
+);
+const itemsLabel = (n) => `${n} ${n === 1 ? "item" : "items"}`;
+const iconCards = computed(() =>
+	(modulesResource.data || []).map((mod) => ({
+		key: mod.name || mod.label,
+		label: mod.label,
+		icon: mod.icon,
+		hint: itemsLabel(
+			(mod.items || []).filter((i) => i.type === "Link" || i.type === "Page").length
+		),
+		look: LOOKS[mod.color] || LOOKS.Blue,
+		open: () => {
+			if (!drillDown.value) return openModule(mod);
+			// A module that is just one Page (e.g. the Desk dashboard) opens directly instead of a one-icon screen.
+			const entries = (mod.items || []).filter(
+				(i) => i.type === "Link" || i.type === "Page"
+			);
+			if (entries.length === 1 && entries[0].type === "Page")
+				return openPath(router, `/${entries[0].route}`);
+			router.push({ name: "ModuleIcons", params: { moduleName: mod.name || mod.label } });
+		},
+	}))
+);
+
 // A phone browses a sidebar module through the drawer; a computer opens its first page, where the sidebar shows the rest.
 function openModule(mod) {
 	setActiveModule(mod);
 	if (isMobile.value) return openMobileMenu();
 	const first = (mod.items || []).find((item) => item.type === "Link" || item.type === "Page");
 	if (!first) return;
-	router.push(
-		first.type === "Page"
-			? `/${first.route}`
-			: { name: "DoctypeList", params: { doctypeRoute: first.route } }
-	);
+	if (first.type === "Page") return openPath(router, `/${first.route}`);
+	router.push({ name: "DoctypeList", params: { doctypeRoute: first.route } });
 }
 
 // Arriving from a breadcrumb (Home?group=name): scroll to that module's card and flash it.

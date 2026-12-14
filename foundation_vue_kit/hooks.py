@@ -82,6 +82,17 @@ app_license = "mit"
 page_renderer = ["foundation_vue_kit.spa.SpaPage"]
 website_redirects = [{"source": "/", "target": "/home"}]
 
+# Form behaviour from other apps
+# ------------------------------
+# An app that needs per-DocType behaviour in this frontend (a lookup when a
+# field changes, rows to pre-fill on a new record) lists a script in its own
+# hooks.py:
+#
+#   vue_kit_include_js = ["/assets/my_app/js/vue_forms.js"]
+#
+# The script calls window.foundationVueKit.registerFormHooks(doctype, hooks);
+# see frontend/src/hooks/formHooks.js. This app declares none itself.
+
 # Generators
 # ----------
 

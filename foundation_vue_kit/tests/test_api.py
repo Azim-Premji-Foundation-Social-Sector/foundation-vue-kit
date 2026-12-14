@@ -23,3 +23,13 @@ class TestApi(IntegrationTestCase):
 	def test_settings_doctypes_are_routable(self):
 		self.assertIn("app-module-setting", get_doctype_routes())
 		self.assertTrue({"home", "login", "app-settings"} <= SPA_PAGES)
+
+	def test_guest_cannot_ask_create_permissions(self):
+		with self.set_user("Guest"):
+			self.assertRaises(frappe.PermissionError, api.get_create_permissions, '["ToDo"]')
+
+	def test_create_permissions_cover_known_doctypes_only(self):
+		result = api.get_create_permissions('["ToDo", "No Such Doctype", 5]')
+		self.assertEqual(set(result), {"ToDo", "No Such Doctype"})
+		self.assertTrue(result["ToDo"])
+		self.assertFalse(result["No Such Doctype"])
