@@ -50,23 +50,34 @@
 				@success="(file) => emit('update:modelValue', file.file_url)"
 			>
 				<template #default="{ uploading, progress, openFileSelector, error }">
-					<Button
-						variant="outline"
-						icon-left="lucide-paperclip"
-						:loading="uploading"
-						@click="openFileSelector"
-					>
-						{{
-							uploading
-								? `Uploading ${progress}%`
-								: isImageField
-								? "Attach Image"
-								: "Attach File"
-						}}
-					</Button>
+					<div class="flex flex-wrap gap-2">
+						<!-- A file already on the site, as Desk's Library tab offers. -->
+						<Button
+							variant="outline"
+							icon-left="lucide-folder-open"
+							:disabled="uploading"
+							@click="pickerOpen = true"
+						>
+							Choose from files
+						</Button>
+						<Button
+							variant="ghost"
+							icon-left="lucide-upload"
+							:loading="uploading"
+							@click="openFileSelector"
+						>
+							{{ uploading ? `Uploading ${progress}%` : "Upload new" }}
+						</Button>
+					</div>
 					<ErrorMessage class="mt-1.5" :message="error" />
 				</template>
 			</FileUploader>
+			<FilePickerDialog
+				v-if="!isReadOnly"
+				v-model="pickerOpen"
+				:images-only="isImageField"
+				@select="(url) => emit('update:modelValue', url)"
+			/>
 			<p v-else class="text-sm text-ink-gray-5">No file attached</p>
 			<p
 				v-if="field.description"
@@ -151,6 +162,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { Button, ErrorMessage, FileUploader, FormControl, FormLabel } from "frappe-ui";
+import FilePickerDialog from "@/components/FilePickerDialog.vue";
 import LinkField from "@/components/LinkField.vue";
 import PhoneField from "@/components/PhoneField.vue";
 import RatingField from "@/components/RatingField.vue";
@@ -174,6 +186,7 @@ const props = defineProps({
 	readOnly: { type: Boolean, default: false },
 });
 const emit = defineEmits(["update:modelValue"]);
+const pickerOpen = ref(false);
 
 const isVisible = computed(() =>
 	evaluateDependsOn(props.field.depends_on, props.siblingValues, props.parentValues)

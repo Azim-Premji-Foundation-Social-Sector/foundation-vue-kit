@@ -64,9 +64,10 @@
 				<FormControl v-model="newDocName" type="text" label="Name" required />
 			</div>
 
-			<!-- A tab switcher only when the doctype has more than one tab. -->
+			<!-- A tab switcher when the doctype has more than one tab, or the record
+      has Connections (which get a tab of their own, as in Desk). -->
 			<div
-				v-if="tabs.length > 1"
+				v-if="tabs.length > 1 || connectionGroups.length"
 				class="mb-4 flex gap-1 overflow-x-auto border-b border-outline-gray-1"
 			>
 				<button
@@ -76,19 +77,34 @@
 					type="button"
 					class="whitespace-nowrap border-b-2 px-3 py-2 text-base font-medium"
 					:class="
-						idx === activeTabIdx
+						idx === activeTabIdx && !connectionsOpen
 							? 'border-brand text-ink-gray-9'
 							: 'border-transparent text-ink-gray-5 hover:text-ink-gray-7'
 					"
-					@click="activeTabIdx = idx"
+					@click="openTab(idx)"
 				>
 					{{ tab.label || "Details" }}
 				</button>
+				<button
+					v-if="connectionGroups.length"
+					type="button"
+					class="whitespace-nowrap border-b-2 px-3 py-2 text-base font-medium"
+					:class="
+						connectionsOpen
+							? 'border-brand text-ink-gray-9'
+							: 'border-transparent text-ink-gray-5 hover:text-ink-gray-7'
+					"
+					@click="connectionsOpen = true"
+				>
+					Connections
+				</button>
 			</div>
+
+			<FormConnections v-if="connectionsOpen" :name="name" :groups="connectionGroups" class="mb-6" />
 
 			<!-- A child table renders where it was declared: after the section it follows. -->
 			<template
-				v-for="(segment, si) in tabSegments(tabs[activeTabIdx])"
+				v-for="(segment, si) in connectionsOpen ? [] : tabSegments(tabs[activeTabIdx])"
 				:key="`${activeTabIdx}-${si}`"
 			>
 				<FormTabSections
@@ -164,6 +180,7 @@ import {
 import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import ChildTable from "@/components/ChildTable.vue";
+import FormConnections from "@/components/FormConnections.vue";
 import FormTabSections from "@/components/FormTabSections.vue";
 import { useMeta, useFormFields, useFormTabs, useTableFields } from "@/data/useMeta";
 import { linkTitle, ensureTitlesForRows } from "@/data/linkTitles";
@@ -334,6 +351,23 @@ const deletePermissionResource = isNew
 	  });
 const canDelete = computed(() => !!deletePermissionResource?.data);
 
+// --- Connections ----------------------------------------------------------------
+// Records linked to this one, as Desk's Connections tab shows them.
+const connectionsResource = isNew
+	? null
+	: useCall({
+			url: "/api/v2/method/foundation_vue_kit.api.get_form_connections",
+			method: "GET",
+			params: { doctype, name },
+	  });
+const connectionGroups = computed(() => connectionsResource?.data?.groups || []);
+const connectionsOpen = ref(false);
+
+function openTab(idx) {
+	activeTabIdx.value = idx;
+	connectionsOpen.value = false;
+}
+
 function confirmDelete() {
 	dialog.danger({
 		title: "Delete this record?",
@@ -383,7 +417,8 @@ function goToField(fieldname) {
 	const idx = tabs.value.findIndex((tab) =>
 		tab.sections.some((s) => s.columns.some((c) => c.some((f) => f.fieldname === fieldname)))
 	);
-	if (idx >= 0) activeTabIdx.value = idx;
+	if (idx >= 0) openTab(idx);
+	else connectionsOpen.value = false;
 	nextTick(() => {
 		const el = document.querySelector(`[data-fieldname="${fieldname}"]`);
 		if (!el) return;

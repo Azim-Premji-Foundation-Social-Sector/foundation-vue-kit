@@ -36,7 +36,7 @@
 					v-for="(ws, index) in mod.workspaces || []"
 					:key="ws.name"
 					:label="ws.label"
-					:icon="moduleIcon(ws.icon)"
+					:icon="moduleIcon(ws.icon, mod.icon)"
 					:route="{ name: 'ModulePage', params: { moduleName: mod.name, workspaceName: ws.name } }"
 					:active="
 						route.name === 'ModulePage' &&

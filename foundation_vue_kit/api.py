@@ -677,3 +677,88 @@ def add_number_card(
 	ws.content = json.dumps(blocks)
 	ws.save()
 	return {"name": card.name, "label": label}
+
+
+# --- Form connections ------------------------------------------------------------
+# Desk's Connections: the DocTypes linked to a record, from the same setup Desk
+# reads (the DocType's Connections table, its dashboard file and hooks).
+
+
+def linked_count(doctype, filters):
+	"""Records of `doctype` matching `filters` that this user may read."""
+	try:
+		rows = frappe.get_list(doctype, filters=filters, fields=[{"COUNT": "*", "as": "count"}], order_by=None)
+	except frappe.PermissionError:
+		return None
+	except Exception:
+		# A Connections row pointing at a field that no longer exists must not
+		# break the whole form; that one connection is left out instead.
+		return None
+	return rows[0]["count"] if rows else 0
+
+
+@frappe.whitelist(methods=["GET"])
+def get_form_connections(doctype: str, name: str):
+	"""Connections for one record, grouped as Desk groups them. Each item gives
+	the filter that finds the linked records, so the list can open with it, and
+	the field to prefill when making a new one (external links only)."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	data = frappe.get_meta(doctype).get_dashboard_data()
+	non_standard = data.non_standard_fieldnames or {}
+	internal = data.internal_links or {}
+
+	groups = []
+	for group in data.transactions or []:
+		items = []
+		for linked in group.get("items") or []:
+			if not frappe.db.exists("DocType", linked) or not frappe.has_permission(linked, "read"):
+				continue
+			if linked in internal:
+				# Records this one points to from one of its own child tables.
+				table_fieldname, link_fieldname = internal[linked][:2]
+				names = sorted({row.get(link_fieldname) for row in doc.get(table_fieldname) or [] if row.get(link_fieldname)})
+				if not names:
+					continue
+				filters = [[linked, "name", "in", names]]
+				new_field = None
+			else:
+				fieldname = (group.get("fieldnames") or {}).get(linked) or non_standard.get(linked) or data.fieldname
+				if not fieldname:
+					continue
+				filters = [[linked, fieldname, "=", name]]
+				new_field = fieldname if frappe.get_meta(linked).has_field(fieldname) else None
+			count = linked_count(linked, filters)
+			if count is None:
+				continue
+			items.append({"doctype": linked, "count": count, "filters": filters, "new_field": new_field})
+		if items:
+			groups.append({"label": group.get("label") or "", "items": items})
+	return {"groups": groups}
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_number_card(module: str, workspace: str, label: str):
+	"""Take a number card off one of the module's workspaces, as removing it in
+	Desk's editor does. The Number Card itself is kept: another workspace or
+	dashboard may still show it."""
+	mod = next((m for m in get_app_modules() if m["name"] == module), None)
+	if not mod or not any(w["name"] == workspace for w in mod["workspaces"]):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	ws = frappe.get_doc("Workspace", workspace)
+	if not can_add_number_card(ws):
+		frappe.throw(_("You can't change the cards on this workspace."), frappe.PermissionError)
+	if not any(row.label == label for row in ws.number_cards):
+		frappe.throw(_("This workspace has no card called {0}.").format(label))
+
+	ws.number_cards = [row for row in ws.number_cards if row.label != label]
+	blocks = json.loads(ws.content or "[]")
+	ws.content = json.dumps(
+		[
+			block
+			for block in blocks
+			if not (block.get("type") == "number_card" and (block.get("data") or {}).get("number_card_name") == label)
+		]
+	)
+	ws.save()
+	return {"label": label}

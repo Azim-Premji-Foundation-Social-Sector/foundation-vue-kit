@@ -7,10 +7,13 @@ import LucideIcon from "@/components/LucideIcon.vue";
 // runtime sprite. The class the caller passes lands on LucideIcon's <svg>.
 const cache = new Map();
 
-export default function moduleIcon(name) {
-	const key = name || "circle";
+export default function moduleIcon(name, fallback = "layout-dashboard") {
+	const key = `${name || "circle"}|${fallback}`;
 	if (!cache.has(key)) {
-		cache.set(key, { name: `ModuleIcon-${key}`, render: () => h(LucideIcon, { name: key }) });
+		cache.set(key, {
+			name: `ModuleIcon-${key}`,
+			render: () => h(LucideIcon, { name: name || "circle", fallback }),
+		});
 	}
 	return cache.get(key);
 }

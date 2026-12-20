@@ -1,7 +1,22 @@
 <template>
 	<AppLayout>
-		<div class="mb-5 flex items-center gap-3">
-			<h1 class="min-w-0 flex-1 truncate text-xl font-semibold text-ink-gray-9">{{ title }}</h1>
+		<div class="mb-5 flex items-start gap-3">
+			<div class="min-w-0 flex-1">
+				<h1 class="truncate text-xl font-semibold text-ink-gray-9">{{ title }}</h1>
+				<!-- Counts follow each user's permissions, so two people can see different numbers. -->
+				<p v-if="page && page.number_cards.length" class="mt-1 text-sm text-ink-gray-5">
+					Counts include only the records you can open.<template v-if="updatedAt"> Updated {{ updatedAt }}.</template>
+				</p>
+			</div>
+			<Button
+				v-if="page"
+				variant="ghost"
+				icon="lucide-refresh-cw"
+				aria-label="Refresh"
+				tooltip="Refresh"
+				:loading="pageResource.loading"
+				@click="pageResource.fetch()"
+			/>
 			<!-- Only for users Desk would let add a card here (see can_add_number_card). -->
 			<Button
 				v-if="page?.can_add_cards && module && page.workspace"
@@ -13,6 +28,24 @@
 				Add card
 			</Button>
 		</div>
+		<Dialog v-model="removeOpen" size="sm">
+			<template #title>
+				<h3 class="text-lg font-semibold text-ink-gray-9">Remove card</h3>
+			</template>
+			<template #default>
+				<p class="text-base text-ink-gray-7">
+					Remove "{{ removing?.label }}" from {{ title }}? It goes from Desk's page too. The card
+					itself stays in the Number Card list, so it can be added back.
+				</p>
+				<ErrorMessage class="mt-3" :message="removeError" />
+			</template>
+			<template #actions>
+				<div class="flex justify-end gap-2">
+					<Button @click="removeOpen = false">Cancel</Button>
+					<Button variant="solid" theme="red" :loading="removingNow" @click="removeCard">Remove</Button>
+				</div>
+			</template>
+		</Dialog>
 		<AddNumberCardDialog
 			v-if="page?.can_add_cards && module && page.workspace"
 			v-model="addOpen"
@@ -36,19 +69,30 @@
 				v-if="page.number_cards.length"
 				class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
 			>
-				<component
-					:is="card.route ? 'router-link' : 'div'"
-					v-for="card in page.number_cards"
-					:key="card.label"
-					v-bind="card.route ? { to: cardRoute(card) } : {}"
-					class="rounded-xl border border-outline-gray-1 bg-surface-base px-4 py-3.5"
-					:class="card.route && 'transition-colors hover:border-outline-gray-3 hover:bg-surface-gray-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3'"
-				>
-					<p class="text-sm text-ink-gray-6">{{ card.label }}</p>
-					<p class="mt-1 text-3xl font-semibold leading-tight text-brand">
-						{{ formatNumber(card.value) }}
-					</p>
-				</component>
+				<div v-for="card in page.number_cards" :key="card.label" class="group relative">
+					<component
+						:is="card.route ? 'router-link' : 'div'"
+						v-bind="card.route ? { to: cardRoute(card) } : {}"
+						class="block h-full rounded-xl border border-outline-gray-1 bg-surface-base px-4 py-3.5"
+						:class="card.route && 'transition-colors hover:border-outline-gray-3 hover:bg-surface-gray-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3'"
+					>
+						<p class="pr-7 text-sm text-ink-gray-6">{{ card.label }}</p>
+						<p class="mt-1 text-3xl font-semibold leading-tight tabular-nums text-brand">
+							{{ formatNumber(card.value) }}
+						</p>
+					</component>
+					<!-- Outside the link: a button can't sit inside an <a>. -->
+					<Button
+						v-if="page.can_add_cards"
+						variant="ghost"
+						size="sm"
+						icon="lucide-x"
+						class="!absolute right-2 top-2 opacity-60 hover:opacity-100 focus-visible:opacity-100"
+						:aria-label="`Remove card ${card.label}`"
+						:tooltip="`Remove ${card.label}`"
+						@click="removing = card"
+					/>
+				</div>
 			</div>
 
 			<section
@@ -145,8 +189,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watchEffect } from "vue";
-import { Badge, Button, ErrorMessage, Skeleton, useCall } from "frappe-ui";
+import { computed, ref, watch, watchEffect } from "vue";
+import { Badge, Button, Dialog, ErrorMessage, Skeleton, call, toast, useCall } from "frappe-ui";
 import AddNumberCardDialog from "@/components/AddNumberCardDialog.vue";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { findModuleByName } from "@/data/modules";
@@ -164,8 +208,50 @@ const pageResource = useCall({
 	cacheKey: `foundation-vue-kit-module-page-${props.moduleName}-${props.workspaceName}`,
 });
 const page = computed(() => pageResource.data);
+const timeFormat = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
+const updatedAt = ref("");
+watch(
+	() => pageResource.data,
+	(data) => {
+		if (data) updatedAt.value = timeFormat.format(new Date());
+	},
+	{ immediate: true }
+);
 const module = computed(() => findModuleByName(props.moduleName));
 const addOpen = ref(false);
+
+const removing = ref(null);
+const removingNow = ref(false);
+const removeError = ref(null);
+const removeOpen = computed({
+	get: () => !!removing.value,
+	set: (value) => {
+		if (!value) {
+			removing.value = null;
+			removeError.value = null;
+		}
+	},
+});
+async function removeCard() {
+	if (removingNow.value || !removing.value) return;
+	removingNow.value = true;
+	removeError.value = null;
+	try {
+		const label = removing.value.label;
+		await call("foundation_vue_kit.api.remove_number_card", {
+			module: props.moduleName,
+			workspace: page.value.workspace.name,
+			label,
+		});
+		removing.value = null;
+		toast.success(`Card "${label}" removed`);
+		pageResource.fetch();
+	} catch (e) {
+		removeError.value = e;
+	} finally {
+		removingNow.value = false;
+	}
+}
 const title = computed(
 	() =>
 		page.value?.workspace?.label ||

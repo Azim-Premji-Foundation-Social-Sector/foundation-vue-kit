@@ -85,3 +85,21 @@ class TestApi(IntegrationTestCase):
 		with self.set_user(user.name):
 			self.assertFalse(api.get_module_page(module.name, workspace.name)["can_add_cards"])
 			self.assertRaises(frappe.PermissionError, api.add_number_card, module.name, workspace.name, "Sneaky", "ToDo")
+
+	def test_form_connections_follow_the_doctypes_desk_setup(self):
+		groups = api.get_form_connections("User", "Administrator")["groups"]
+		item = next(i for g in groups for i in g["items"] if i["doctype"] == "Activity Log")
+		self.assertEqual(item["filters"], [["Activity Log", "user", "=", "Administrator"]])
+		self.assertEqual(item["new_field"], "user")
+
+	def test_guest_cannot_read_form_connections(self):
+		with self.set_user("Guest"):
+			self.assertRaises(frappe.PermissionError, api.get_form_connections, "User", "Administrator")
+
+	def test_removing_a_card_takes_it_off_the_workspace_but_keeps_the_card(self):
+		workspace = self.make_workspace()
+		module = self.make_module(workspaces=[{"workspace": workspace.name}], doctypes=[{"item_type": "Link", "doctype_name": "ToDo"}])
+		card = api.add_number_card(module.name, workspace.name, "Open Todos", "ToDo")
+		api.remove_number_card(module.name, workspace.name, "Open Todos")
+		self.assertEqual(frappe.get_doc("Workspace", workspace.name).number_cards, [])
+		self.assertTrue(frappe.db.exists("Number Card", card["name"]))

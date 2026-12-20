@@ -77,6 +77,7 @@
 								:key="tile.key"
 								:icon="tile.icon"
 								:image="tile.image"
+								:fallback-icon="openMod.icon"
 								:label="tile.label"
 								:to="tile.to"
 								:tint="tile.tint || openMod.look.soft"
