@@ -31,13 +31,18 @@
 				:label="mod.label"
 				class="mt-2"
 			>
-				<!-- A module linked to a Desk workspace opens on its own page. -->
+				<!-- One page per Desk workspace the module lists, above its DocTypes. -->
 				<SidebarItem
-					v-if="mod.workspace"
-					label="Overview"
-					icon="lucide-layout-dashboard"
-					:route="{ name: 'ModulePage', params: { moduleName: mod.name } }"
-					:active="route.name === 'ModulePage' && route.params.moduleName === mod.name"
+					v-for="(ws, index) in mod.workspaces || []"
+					:key="ws.name"
+					:label="ws.label"
+					:icon="moduleIcon(ws.icon)"
+					:route="{ name: 'ModulePage', params: { moduleName: mod.name, workspaceName: ws.name } }"
+					:active="
+						route.name === 'ModulePage' &&
+						route.params.moduleName === mod.name &&
+						(route.params.workspaceName ? route.params.workspaceName === ws.name : index === 0)
+					"
 				/>
 				<template v-for="row in moduleRows(mod)" :key="row.key">
 					<div v-if="row.spacer" class="h-2" />

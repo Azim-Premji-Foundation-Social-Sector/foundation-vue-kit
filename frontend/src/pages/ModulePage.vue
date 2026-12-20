@@ -1,6 +1,25 @@
 <template>
 	<AppLayout>
-		<h1 class="mb-5 text-xl font-semibold text-ink-gray-9">{{ title }}</h1>
+		<div class="mb-5 flex items-center gap-3">
+			<h1 class="min-w-0 flex-1 truncate text-xl font-semibold text-ink-gray-9">{{ title }}</h1>
+			<!-- Only for users Desk would let add a card here (see can_add_number_card). -->
+			<Button
+				v-if="page?.can_add_cards && module && page.workspace"
+				variant="solid"
+				class="btn-brand"
+				icon-left="lucide-plus"
+				@click="addOpen = true"
+			>
+				Add card
+			</Button>
+		</div>
+		<AddNumberCardDialog
+			v-if="page?.can_add_cards && module && page.workspace"
+			v-model="addOpen"
+			:module="module"
+			:workspace="page.workspace.name"
+			@added="pageResource.fetch()"
+		/>
 
 		<div v-if="pageResource.loading && !page" class="space-y-4">
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -11,21 +30,25 @@
 		<ErrorMessage v-else-if="pageResource.error" :message="pageResource.error" />
 
 		<div v-else-if="page" class="space-y-6">
-			<!-- Number cards only show a figure: they are not links, unlike in Desk. -->
+			<!-- As in Desk, a number card opens its DocType's list, filtered the
+      way the card counts. A card with no list here (a Custom card) is plain. -->
 			<div
 				v-if="page.number_cards.length"
 				class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
 			>
-				<div
+				<component
+					:is="card.route ? 'router-link' : 'div'"
 					v-for="card in page.number_cards"
 					:key="card.label"
+					v-bind="card.route ? { to: cardRoute(card) } : {}"
 					class="rounded-xl border border-outline-gray-1 bg-surface-base px-4 py-3.5"
+					:class="card.route && 'transition-colors hover:border-outline-gray-3 hover:bg-surface-gray-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3'"
 				>
 					<p class="text-sm text-ink-gray-6">{{ card.label }}</p>
 					<p class="mt-1 text-3xl font-semibold leading-tight text-brand">
 						{{ formatNumber(card.value) }}
 					</p>
-				</div>
+				</component>
 			</div>
 
 			<section
@@ -122,26 +145,44 @@
 </template>
 
 <script setup>
-import { computed, watchEffect } from "vue";
-import { Badge, ErrorMessage, Skeleton, useCall } from "frappe-ui";
+import { computed, ref, watchEffect } from "vue";
+import { Badge, Button, ErrorMessage, Skeleton, useCall } from "frappe-ui";
+import AddNumberCardDialog from "@/components/AddNumberCardDialog.vue";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { findModuleByName } from "@/data/modules";
 import { setPageTitle } from "@/data/pageTitle";
 
 const props = defineProps({
 	moduleName: { type: String, required: true },
+	workspaceName: { type: String, default: "" },
 });
 
 const pageResource = useCall({
 	url: "/api/v2/method/foundation_vue_kit.api.get_module_page",
 	method: "GET",
-	params: { module: props.moduleName },
-	cacheKey: `foundation-vue-kit-module-page-${props.moduleName}`,
+	params: { module: props.moduleName, ...(props.workspaceName && { workspace: props.workspaceName }) },
+	cacheKey: `foundation-vue-kit-module-page-${props.moduleName}-${props.workspaceName}`,
 });
 const page = computed(() => pageResource.data);
+const module = computed(() => findModuleByName(props.moduleName));
+const addOpen = ref(false);
 const title = computed(
-	() => page.value?.label || findModuleByName(props.moduleName)?.label || props.moduleName
+	() =>
+		page.value?.workspace?.label ||
+		page.value?.label ||
+		findModuleByName(props.moduleName)?.label ||
+		props.moduleName
 );
+
+function cardRoute(card) {
+	return {
+		name: "DoctypeList",
+		params: { doctypeRoute: card.route },
+		query: card.filters?.length
+			? { filters: JSON.stringify(card.filters), filter_label: card.label }
+			: {},
+	};
+}
 watchEffect(() => setPageTitle(title.value));
 
 const isEmpty = computed(

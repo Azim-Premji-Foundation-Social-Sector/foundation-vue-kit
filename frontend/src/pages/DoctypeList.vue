@@ -65,6 +65,21 @@
 						:debounce="300"
 					/>
 				</div>
+				<!-- Opened from a number card: the card's own filters, until removed. -->
+				<span
+					v-if="presetFilters.length"
+					class="inline-flex h-7 items-center gap-1 rounded bg-surface-gray-2 pl-2.5 pr-1 text-sm text-ink-gray-8"
+				>
+					{{ presetLabel }}
+					<button
+						type="button"
+						class="flex size-5 items-center justify-center rounded text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-8"
+						:aria-label="`Remove filter ${presetLabel}`"
+						@click="clearPresetFilters"
+					>
+						<span class="lucide-x size-3.5" aria-hidden="true" />
+					</button>
+				</span>
 				<Button v-if="hasActiveFilters" variant="ghost" @click="clearAllFilters"
 					>Clear filters</Button
 				>
@@ -299,7 +314,23 @@ function quickFilterOptions(field) {
 const quickFilters = reactive({});
 const searchQuery = ref("");
 
-const listFilters = computed(() => {
+// Filters a number card opened the list with (?filters=[[doctype, field, op, value]]).
+// The server applies them with the user's own permissions, as in Desk.
+const presetFilters = computed(() => {
+	try {
+		const parsed = JSON.parse(route.query.filters || "[]");
+		return Array.isArray(parsed) ? parsed.filter(Array.isArray) : [];
+	} catch {
+		return [];
+	}
+});
+const presetLabel = computed(() => route.query.filter_label || "Filtered");
+
+function clearPresetFilters() {
+	router.replace({ query: {} });
+}
+
+const quickListFilters = computed(() => {
 	const result = {};
 	for (const field of quickFilterFields.value) {
 		const value = quickFilters[field.fieldname];
@@ -312,11 +343,25 @@ const listFilters = computed(() => {
 	if (q) result.name = ["like", `%${q}%`];
 	return result;
 });
-const hasActiveFilters = computed(() => Object.keys(listFilters.value).length > 0);
+// The card's filters as a list, plus the quick filters turned into rows of
+// the same [field, operator, value] shape.
+const listFilters = computed(() => {
+	if (!presetFilters.value.length) return quickListFilters.value;
+	return [
+		...presetFilters.value,
+		...Object.entries(quickListFilters.value).map(([field, value]) =>
+			Array.isArray(value) ? [field, value[0], value[1]] : [field, "=", value]
+		),
+	];
+});
+const hasActiveFilters = computed(
+	() => Object.keys(quickListFilters.value).length > 0 || presetFilters.value.length > 0
+);
 
 function clearAllFilters() {
 	for (const key of Object.keys(quickFilters)) delete quickFilters[key];
 	searchQuery.value = "";
+	if (presetFilters.value.length) clearPresetFilters();
 }
 
 // --- Sort -------------------------------------------------------------------

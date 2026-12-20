@@ -3,6 +3,7 @@ import re
 
 import frappe
 from frappe import _
+from frappe.model import default_fields
 
 # Doctypes the frontend can open through its generic list/form pages even
 # though no App Module Setting lists them - only for users who may write them.
@@ -131,26 +132,39 @@ def get_app_modules():
 			else:
 				items.append({"type": "Spacer"})
 
-		# A module linked to a Desk workspace also reaches the DocTypes that
-		# workspace links to, so a page built in Desk works here without listing
-		# each DocType again. With no rows of its own, the module's sidebar is the
-		# workspace's cards.
-		workspace = readable_workspace(module_doc.get("workspace"))
-		if workspace:
+		# A module linked to Desk workspaces also reaches the DocTypes those
+		# workspaces link to, so pages built in Desk work here without listing
+		# each DocType again. With no rows of its own, the module's sidebar is
+		# built from the workspaces: their cards, or else Desk's sidebar for them.
+		workspaces = module_workspaces(module_doc)
+		reachable = []
+		own_items = not items
+		for row, workspace in workspaces:
 			desk_items = desk_sidebar_items(workspace, module_doc.icon)
 			workspace_items = workspace_sidebar_items(workspace, module_doc.icon) or desk_items
-			if not items:
-				items = workspace_items
+			if own_items:
+				if len(workspaces) == 1:
+					items = workspace_items
+				else:
+					links = [i for i in workspace_items if i["type"] == "Link"]
+					if links:
+						items.append({"type": "Section Break", "label": workspace_label(row, workspace), "icon": None})
+						items.extend(links)
+			reachable += (
+				workspace_items
+				+ desk_items
+				+ workspace_shortcut_links(workspace, module_doc.icon)
+				+ number_card_links(workspace, module_doc.icon)
+			)
 		doctypes = [i for i in items if i["type"] == "Link"]
-		if workspace:
-			known = {i["doctype_name"] for i in doctypes}
-			for item in workspace_items + desk_items + workspace_shortcut_links(workspace, module_doc.icon):
-				if item["type"] == "Link" and item["doctype_name"] not in known:
-					known.add(item["doctype_name"])
-					doctypes.append(item)
+		known = {i["doctype_name"] for i in doctypes}
+		for item in reachable:
+			if item["type"] == "Link" and item["doctype_name"] not in known:
+				known.add(item["doctype_name"])
+				doctypes.append(item)
 
-		# A linked workspace is enough: the module still has its Overview page.
-		if not doctypes and not workspace and not any(i["type"] == "Page" for i in items):
+		# A linked workspace is enough: the module still has its workspace pages.
+		if not doctypes and not workspaces and not any(i["type"] == "Page" for i in items):
 			continue
 		modules.append(
 			{
@@ -158,9 +172,19 @@ def get_app_modules():
 				"label": module_doc.label,
 				"description": module_doc.description or "",
 				"icon": module_doc.icon or "file-text",
+				"icon_image": module_doc.get("icon_image") or None,
 				"color": module_doc.color or "Blue",
 				"sidebar": bool(module_doc.use_sidebar),
-				"workspace": workspace.name if workspace else None,
+				"workspaces": [
+					{
+						"name": workspace.name,
+						"label": workspace_label(row, workspace),
+						"icon": row.get("icon") or workspace.icon or module_doc.icon or "layout-dashboard",
+						"color": row.get("color") or module_doc.color or "Blue",
+						"icon_image": row.get("icon_image") or None,
+					}
+					for row, workspace in workspaces
+				],
 				"items": items,
 				"doctypes": doctypes,
 			}
@@ -185,6 +209,25 @@ def readable_workspace(name):
 	if roles and not roles & set(frappe.get_roles()):
 		return None
 	return workspace
+
+
+def module_workspaces(module_doc):
+	"""[(row, workspace)] for the module's workspaces this user may open, in
+	table order. A site that has the new code but hasn't run migrate yet still
+	has the single old Workspace link instead of the table."""
+	rows = list(module_doc.get("workspaces") or [])
+	if not rows and module_doc.get("workspace"):
+		rows = [frappe._dict(workspace=module_doc.workspace)]
+	pairs = []
+	for row in rows:
+		workspace = readable_workspace(row.workspace)
+		if workspace:
+			pairs.append((row, workspace))
+	return pairs
+
+
+def workspace_label(row, workspace):
+	return row.get("label") or workspace.title or workspace.name
 
 
 def listable_doctype(doctype):
@@ -272,6 +315,19 @@ def workspace_shortcut_links(workspace, icon=None):
 	]
 
 
+def number_card_links(workspace, icon=None):
+	"""Links to the DocTypes the workspace's number cards count, so a card can
+	open its list here even when no sidebar item points at that DocType."""
+	links = []
+	for row in workspace.number_cards or []:
+		card = frappe.db.get_value(
+			"Number Card", row.number_card_name, ["type", "document_type"], as_dict=True
+		)
+		if card and (card.type or "Document Type") == "Document Type" and listable_doctype(card.document_type):
+			links.append(doctype_link(card.document_type, card.document_type, icon))
+	return links
+
+
 def workspace_block_order(workspace):
 	"""Names of each widget type in the order the workspace page shows them.
 	Desk only draws what is placed in `content`, so neither does this page."""
@@ -352,15 +408,20 @@ def shortcut_count(doctype, stats_filter):
 
 
 @frappe.whitelist(methods=["GET"])
-def get_module_page(module: str):
-	"""A module's page, built from its Desk workspace: number cards (view only),
-	charts, shortcuts and link cards, each only if the user may see it there."""
+def get_module_page(module: str, workspace: str | None = None):
+	"""One of a module's workspace pages, built from that Desk workspace: number
+	cards (each opening its filtered list), charts, shortcuts and link cards,
+	each only if the user may see it there. Without `workspace`, the first."""
 	mod = next((m for m in get_app_modules() if m["name"] == module), None)
 	if not mod:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	entry = next((w for w in mod["workspaces"] if w["name"] == workspace), None) if workspace else None
+	if workspace and not entry:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	entry = entry or (mod["workspaces"][0] if mod["workspaces"] else None)
 
-	page = {"name": mod["name"], "label": mod["label"], "icon": mod["icon"], "color": mod["color"]}
-	workspace = readable_workspace(mod.get("workspace"))
+	page = {"name": mod["name"], "label": mod["label"], "icon": mod["icon"], "color": mod["color"], "workspace": entry}
+	workspace = readable_workspace(entry["name"]) if entry else None
 	if not workspace:
 		return {**page, "number_cards": [], "charts": [], "shortcuts": [], "cards": []}
 
@@ -373,9 +434,19 @@ def get_module_page(module: str):
 	for label in order["number_card"]:
 		row = cards_by_label.get(label)
 		value = number_card_value(row.number_card_name) if row else None
-		if value is not None:
-			color = frappe.db.get_value("Number Card", row.number_card_name, "color")
-			number_cards.append({"label": label, "value": value, "color": color or None})
+		if value is None:
+			continue
+		card = frappe.db.get_value(
+			"Number Card", row.number_card_name, ["color", "type", "document_type", "filters_json"], as_dict=True
+		)
+		route, filters = None, None
+		if (card.type or "Document Type") == "Document Type" and card.document_type in routes:
+			# The list opens with the same filters the card counts with.
+			route = routes[card.document_type]
+			filters = [list(f)[:4] for f in frappe.parse_json(card.filters_json or "[]") or [] if isinstance(f, list)]
+		number_cards.append(
+			{"label": label, "value": value, "color": card.color or None, "route": route, "filters": filters}
+		)
 
 	charts = []
 	charts_by_label = by_label(workspace.charts, "label")
@@ -409,7 +480,14 @@ def get_module_page(module: str):
 		if label in link_cards
 	]
 
-	return {**page, "number_cards": number_cards, "charts": charts, "shortcuts": shortcuts, "cards": cards}
+	return {
+		**page,
+		"can_add_cards": can_add_number_card(workspace),
+		"number_cards": number_cards,
+		"charts": charts,
+		"shortcuts": shortcuts,
+		"cards": cards,
+	}
 
 
 @frappe.whitelist()
@@ -496,3 +574,106 @@ def global_search(txt: str):
 			for m in matches
 		)
 	return results[:30]
+
+
+# --- Adding a number card from the kit -----------------------------------------
+# The same two rights Desk needs: create a Number Card (System Manager or
+# Dashboard Manager) and edit the workspace (a Workspace Manager for a public
+# one, anyone for their own private page). Frappe checks both again on save.
+
+CARD_FUNCTIONS = ("Count", "Sum", "Average", "Minimum", "Maximum")
+FILTER_OPERATORS = ("=", "!=", ">", "<", ">=", "<=", "like", "not like", "is")
+NUMERIC_FIELDTYPES = ("Int", "Float", "Currency", "Percent", "Duration")
+
+
+def can_edit_workspace(workspace):
+	if not workspace.public:
+		return workspace.for_user == frappe.session.user
+	return "Workspace Manager" in frappe.get_roles()
+
+
+def can_add_number_card(workspace):
+	# App-shipped workspaces only change through their app; Desk refuses edits.
+	if workspace.get("standard"):
+		return False
+	return bool(frappe.has_permission("Number Card", "create")) and can_edit_workspace(workspace)
+
+
+def card_filters(doctype, filters):
+	"""[[field, operator, value]] from the form, checked against the DocType,
+	in the [doctype, field, operator, value, False] shape Number Cards store."""
+	meta = frappe.get_meta(doctype)
+	allowed = {f.fieldname for f in meta.fields} | set(default_fields)
+	rows = []
+	for row in frappe.parse_json(filters or "[]") or []:
+		if not isinstance(row, list) or len(row) != 3:
+			frappe.throw(_("Each filter needs a field, a condition and a value."))
+		field, operator, value = row
+		if field not in allowed:
+			frappe.throw(_("{0} has no field {1}.").format(doctype, field))
+		if operator not in FILTER_OPERATORS:
+			frappe.throw(_("Unknown condition {0}.").format(operator))
+		rows.append([doctype, field, operator, value, False])
+	return rows
+
+
+@frappe.whitelist(methods=["POST"])
+def add_number_card(
+	module: str,
+	workspace: str,
+	label: str,
+	document_type: str,
+	function: str = "Count",
+	aggregate_field: str | None = None,
+	filters: str | None = None,
+	color: str | None = None,
+):
+	"""Create a Number Card and place it at the end of one of the module's
+	workspaces, so Desk and this app both show it."""
+	mod = next((m for m in get_app_modules() if m["name"] == module), None)
+	if not mod or not any(w["name"] == workspace for w in mod["workspaces"]):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	ws = frappe.get_doc("Workspace", workspace)
+	if not can_add_number_card(ws):
+		frappe.throw(_("You can't add cards to this workspace."), frappe.PermissionError)
+
+	label = (label or "").strip()
+	if not label:
+		frappe.throw(_("Give the card a label."))
+	if any(row.label == label for row in ws.number_cards):
+		frappe.throw(_("This workspace already has a card called {0}.").format(label))
+	if not listable_doctype(document_type):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if function not in CARD_FUNCTIONS:
+		frappe.throw(_("Unknown function {0}.").format(function))
+	if function != "Count":
+		field = frappe.get_meta(document_type).get_field(aggregate_field or "")
+		if not field or field.fieldtype not in NUMERIC_FIELDTYPES:
+			frappe.throw(_("Choose a number field to {0}.").format(_(function).lower()))
+	else:
+		aggregate_field = None
+	if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+		color = None
+
+	card = frappe.get_doc(
+		{
+			"doctype": "Number Card",
+			"label": label,
+			"type": "Document Type",
+			"document_type": document_type,
+			"function": function,
+			"aggregate_function_based_on": aggregate_field,
+			"filters_json": json.dumps(card_filters(document_type, filters)),
+			"is_public": 1,
+			"color": color,
+		}
+	).insert()
+
+	ws.append("number_cards", {"label": label, "number_card_name": card.name})
+	blocks = json.loads(ws.content or "[]")
+	blocks.append(
+		{"id": frappe.generate_hash(length=10), "type": "number_card", "data": {"number_card_name": label, "col": 3}}
+	)
+	ws.content = json.dumps(blocks)
+	ws.save()
+	return {"name": card.name, "label": label}

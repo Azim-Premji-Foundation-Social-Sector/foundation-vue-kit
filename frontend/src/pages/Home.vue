@@ -40,7 +40,8 @@
 						class="flex h-16 w-16 items-center justify-center rounded-[1.1rem] text-white shadow-sm transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
 						:class="mod.look.solid"
 					>
-						<LucideIcon :name="mod.icon" class="h-7 w-7" />
+						<img v-if="mod.image" :src="mod.image" alt="" class="h-full w-full rounded-[1.1rem] object-cover" />
+						<LucideIcon v-else :name="mod.icon" class="h-7 w-7" />
 					</span>
 					<span class="line-clamp-2 text-sm font-medium leading-tight text-ink-gray-8">
 						{{ mod.label }}
@@ -49,8 +50,8 @@
 			</div>
 		</div>
 
-		<!-- A module opens into its own icons: its page (from the Desk workspace)
-    first, then its DocTypes and pages, under the module's headings. -->
+		<!-- A module opens into its own icons: one per Desk workspace first, then
+    its DocTypes and pages, under the module's headings. -->
 		<Dialog v-model="dialogOpen" size="xl">
 			<template #title>
 				<div v-if="openMod" class="flex items-center gap-3">
@@ -58,7 +59,8 @@
 						class="flex h-9 w-9 items-center justify-center rounded-[0.6rem] text-white"
 						:class="openMod.look.solid"
 					>
-						<LucideIcon :name="openMod.icon" class="h-[1.1rem] w-[1.1rem]" />
+						<img v-if="openMod.image" :src="openMod.image" alt="" class="h-full w-full rounded-[0.6rem] object-cover" />
+						<LucideIcon v-else :name="openMod.icon" class="h-[1.1rem] w-[1.1rem]" />
 					</span>
 					<h3 class="text-lg font-semibold text-ink-gray-9">{{ openMod.label }}</h3>
 				</div>
@@ -74,9 +76,10 @@
 								v-for="tile in group.tiles"
 								:key="tile.key"
 								:icon="tile.icon"
+								:image="tile.image"
 								:label="tile.label"
 								:to="tile.to"
-								:tint="openMod.look.soft"
+								:tint="tile.tint || openMod.look.soft"
 								@click="dialogOpen = false"
 							/>
 						</div>
@@ -141,18 +144,19 @@ function itemTile(mod, item, index) {
 // in the sidebar, so they are skipped here).
 function moduleGroups(mod) {
 	const groups = [];
-	if (mod.workspace) {
+	const workspaces = mod.workspaces || [];
+	if (workspaces.length) {
 		groups.push({
-			key: "overview",
-			label: null,
-			tiles: [
-				{
-					key: "overview",
-					label: "Overview",
-					icon: "layout-dashboard",
-					to: { name: "ModulePage", params: { moduleName: mod.name } },
-				},
-			],
+			key: "workspaces",
+			label: "Workspaces",
+			tiles: workspaces.map((ws) => ({
+				key: `ws-${ws.name}`,
+				label: ws.label,
+				icon: ws.icon,
+				image: ws.icon_image,
+				tint: (LOOKS[ws.color] || LOOKS.Blue).soft,
+				to: { name: "ModulePage", params: { moduleName: mod.name, workspaceName: ws.name } },
+			})),
 		});
 	}
 	let current = null;
@@ -177,6 +181,7 @@ const modules = computed(() =>
 			key: mod.name || mod.label,
 			label: mod.label,
 			icon: mod.icon,
+			image: mod.icon_image,
 			look: LOOKS[mod.color] || LOOKS.Blue,
 			groups: moduleGroups(mod),
 		}))

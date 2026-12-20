@@ -6,9 +6,44 @@ from frappe import _
 from frappe.model.document import Document
 
 
+# Desk's workspace indicator colours, mapped onto this app's six tile colours.
+DESK_COLORS = {
+	"blue": "Blue",
+	"light-blue": "Blue",
+	"cyan": "Blue",
+	"green": "Green",
+	"orange": "Orange",
+	"yellow": "Orange",
+	"red": "Red",
+	"pink": "Red",
+	"purple": "Purple",
+	"gray": "Gray",
+	"grey": "Gray",
+	"darkgrey": "Gray",
+}
+
+
 class AppModuleSetting(Document):
 	def validate(self):
 		self.validate_sidebar_items()
+		self.fill_workspace_rows()
+
+	def fill_workspace_rows(self):
+		"""Each workspace row starts with the name, icon and colour it has in Desk;
+		the admin can change them afterwards, and a changed value is kept."""
+		seen = set()
+		for row in self.get("workspaces") or []:
+			if row.workspace in seen:
+				frappe.throw(_("Row {0}: workspace {1} is already listed.").format(row.idx, row.workspace))
+			seen.add(row.workspace)
+			desk = frappe.db.get_value(
+				"Workspace", row.workspace, ["title", "label", "icon", "indicator_color"], as_dict=True
+			)
+			if not desk:
+				continue
+			row.label = row.label or desk.title or desk.label or row.workspace
+			row.icon = row.icon or desk.icon or self.icon
+			row.color = row.color or DESK_COLORS.get((desk.indicator_color or "").lower()) or self.color
 
 	def validate_sidebar_items(self):
 		"""Sidebar items are Links, Pages (one of the app's own pages), Section Breaks (group headings) and Spacers.

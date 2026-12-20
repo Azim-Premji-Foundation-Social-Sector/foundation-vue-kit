@@ -26,12 +26,16 @@ const routes = [
 		name: "AppSettings",
 		component: () => import("@/pages/AppSettingsPage.vue"),
 	},
-	// A module's own page, built from the Desk workspace it is linked to.
+	// A module's workspace page, built from one of the Desk workspaces it lists
+	// (the first when none is named).
 	{
-		path: "/module/:moduleName",
+		path: "/module/:moduleName/:workspaceName?",
 		name: "ModulePage",
 		component: () => import("@/pages/ModulePage.vue"),
-		props: (route) => ({ moduleName: route.params.moduleName }),
+		props: (route) => ({
+			moduleName: route.params.moduleName,
+			workspaceName: route.params.workspaceName || "",
+		}),
 		meta: { remountOnParamChange: true },
 	},
 	// Generic metadata-driven pages for any doctype listed in an App Module
@@ -119,7 +123,10 @@ router.beforeEach(async (to, from) => {
 
 	if (to.name === "ModulePage") {
 		const mod = findModuleByName(to.params.moduleName);
-		if (!mod?.workspace) return { name: "Home" };
+		if (!mod?.workspaces?.length) return { name: "Home" };
+		const workspaceName = to.params.workspaceName;
+		if (workspaceName && !mod.workspaces.some((ws) => ws.name === workspaceName))
+			return { name: "ModulePage", params: { moduleName: mod.name } };
 		setActiveModule(mod);
 	} else if (to.params.doctypeRoute) {
 		const item = findModuleByRoute(to.params.doctypeRoute);

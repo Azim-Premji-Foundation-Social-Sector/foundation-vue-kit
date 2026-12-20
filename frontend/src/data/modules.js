@@ -7,7 +7,8 @@ import { useCall } from "frappe-ui";
 // endpoint refuses a guest, so the router fetches it once a user is known.
 //
 // Shape returned by foundation_vue_kit.api.get_app_modules:
-// [{ name, label, description, icon, color, sidebar, items: [{ type, label, icon, route, doctype_name?, child? }], doctypes: [...] }]
+// [{ name, label, description, icon, icon_image, color, sidebar, workspaces: [{ name, label, icon, color, icon_image }],
+//    items: [{ type, label, icon, route, doctype_name?, child? }], doctypes: [...] }]
 export const modulesResource = useCall({
 	url: "/api/v2/method/foundation_vue_kit.api.get_app_modules",
 	method: "GET",
@@ -39,10 +40,10 @@ export function findModuleByName(name) {
 	return (modulesResource.data || []).find((mod) => mod.name === name);
 }
 
-// Where a module opens: its workspace page when it has one, else Home
-// scrolled to its card.
+// Where a module opens: its first workspace page when it has one, else Home
+// with its icons open.
 export function moduleHomeRoute(mod) {
-	if (mod?.workspace) return { name: "ModulePage", params: { moduleName: mod.name } };
+	if (mod?.workspaces?.length) return { name: "ModulePage", params: { moduleName: mod.name } };
 	return { name: "Home", query: { group: mod?.name || mod?.label } };
 }
 

@@ -4,3 +4,4 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+foundation_vue_kit.patches.move_module_workspace_to_table

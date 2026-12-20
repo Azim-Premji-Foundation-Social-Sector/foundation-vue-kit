@@ -46,7 +46,11 @@ const crumbs = computed(() => {
 	const home = { label: "Home", to: { name: "Home" }, home: true };
 	const doctypeRoute = route.params.doctypeRoute;
 	if (route.name === "ModulePage") {
-		return [home, { label: findModuleByName(route.params.moduleName)?.label || pageTitle.value }];
+		const mod = findModuleByName(route.params.moduleName);
+		const workspaces = mod?.workspaces || [];
+		const ws = workspaces.find((w) => w.name === route.params.workspaceName) || workspaces[0];
+		if (!mod || !ws) return [home, { label: pageTitle.value }];
+		return [home, { label: mod.label, to: { name: "Home", query: { group: mod.name } } }, { label: ws.label }];
 	}
 	if (!doctypeRoute) return [home, { label: pageTitle.value }];
 

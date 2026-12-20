@@ -42,3 +42,46 @@ class TestApi(IntegrationTestCase):
 	def test_guest_cannot_open_a_module_page(self):
 		with self.set_user("Guest"):
 			self.assertRaises(frappe.PermissionError, api.get_module_page, "anything")
+
+	def make_module(self, **values):
+		return frappe.get_doc(
+			{"doctype": "App Module Setting", "module_name": "test-ws", "label": "Test WS", "enabled": 1, **values}
+		).insert()
+
+	def test_workspace_row_starts_with_desk_values_and_keeps_edits(self):
+		desk = frappe.db.get_value("Workspace", "Email", ["title", "icon"], as_dict=True)
+		module = self.make_module(workspaces=[{"workspace": "Email"}])
+		row = module.workspaces[0]
+		self.assertEqual((row.label, row.icon), (desk.title, desk.icon))
+		row.label, row.icon = "Mail Desk", "inbox"
+		module.save()
+		module.reload()
+		self.assertEqual((module.workspaces[0].label, module.workspaces[0].icon), ("Mail Desk", "inbox"))
+
+	def test_module_page_refuses_a_workspace_the_module_does_not_list(self):
+		module = self.make_module(workspaces=[{"workspace": "Email"}])
+		self.assertEqual(api.get_module_page(module.name)["workspace"]["name"], "Email")
+		self.assertRaises(frappe.PermissionError, api.get_module_page, module.name, "Users")
+
+	def make_workspace(self):
+		return frappe.get_doc(
+			{"doctype": "Workspace", "label": "Test Cards", "title": "Test Cards", "public": 1, "module": "Foundation Vue Kit", "content": "[]"}
+		).insert(ignore_permissions=True)
+
+	def test_number_card_added_from_the_kit_lands_in_the_desk_workspace(self):
+		workspace = self.make_workspace()
+		module = self.make_module(workspaces=[{"workspace": workspace.name}], doctypes=[{"item_type": "Link", "doctype_name": "ToDo"}])
+		api.add_number_card(module.name, workspace.name, "Open Todos", "ToDo", filters='[["status", "=", "Open"]]')
+		self.assertEqual([row.label for row in frappe.get_doc("Workspace", workspace.name).number_cards], ["Open Todos"])
+		card = api.get_module_page(module.name, workspace.name)["number_cards"][0]
+		self.assertEqual((card["route"], card["filters"]), ("todo", [["ToDo", "status", "=", "Open"]]))
+
+	def test_only_users_desk_lets_edit_the_workspace_may_add_cards(self):
+		workspace = self.make_workspace()
+		module = self.make_module(workspaces=[{"workspace": workspace.name}], doctypes=[{"item_type": "Link", "doctype_name": "ToDo"}])
+		user = frappe.get_doc(
+			{"doctype": "User", "email": "test.nocards@example.com", "first_name": "Test", "send_welcome_email": 0, "roles": [{"role": "Desk User"}]}
+		).insert(ignore_permissions=True)
+		with self.set_user(user.name):
+			self.assertFalse(api.get_module_page(module.name, workspace.name)["can_add_cards"])
+			self.assertRaises(frappe.PermissionError, api.add_number_card, module.name, workspace.name, "Sneaky", "ToDo")

@@ -12,10 +12,13 @@
   "description",
   "column_break_icon",
   "icon",
+  "icon_image",
   "sort_order",
   "color",
   "use_sidebar",
   "workspace",
+  "section_break_workspaces",
+  "workspaces",
   "section_break_doctypes",
   "doctypes",
   "section_break_roles",
@@ -64,6 +67,11 @@
    "label": "Icon"
   },
   {
+   "fieldname": "icon_image",
+   "fieldtype": "Attach Image",
+   "label": "Icon Image"
+  },
+  {
    "default": "0",
    "description": "Controls tile order on the Home page (lower first).",
    "fieldname": "sort_order",
@@ -89,8 +97,20 @@
   {
    "fieldname": "workspace",
    "fieldtype": "Link",
-   "label": "Workspace",
+   "hidden": 1,
+   "label": "Workspace (old)",
    "options": "Workspace"
+  },
+  {
+   "fieldname": "section_break_workspaces",
+   "fieldtype": "Section Break",
+   "label": "Workspaces"
+  },
+  {
+   "fieldname": "workspaces",
+   "fieldtype": "Table",
+   "label": "Workspaces",
+   "options": "App Module Workspace"
   },
   {
    "fieldname": "section_break_doctypes",
@@ -129,7 +149,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-20 12:00:00",
+ "modified": "2026-12-20 14:00:00",
  "modified_by": "Administrator",
  "module": "Foundation Vue Kit",
  "name": "App Module Setting",

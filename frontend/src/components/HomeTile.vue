@@ -9,7 +9,8 @@
 			class="flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none sm:h-16 sm:w-16"
 			:class="tint"
 		>
-			<LucideIcon :name="icon" class="h-6 w-6 sm:h-7 sm:w-7" />
+			<img v-if="image" :src="image" alt="" class="h-full w-full rounded-2xl object-cover" />
+			<LucideIcon v-else :name="icon" class="h-6 w-6 sm:h-7 sm:w-7" />
 		</span>
 		<span class="line-clamp-2 text-xs font-medium leading-tight text-ink-gray-8 sm:text-sm">{{
 			label
@@ -22,6 +23,7 @@ import LucideIcon from "@/components/LucideIcon.vue";
 
 defineProps({
 	icon: { type: String, default: "file-text" },
+	image: { type: String, default: "" },
 	label: { type: String, required: true },
 	to: { type: [Object, String], default: null },
 	tint: { type: String, default: "" },
