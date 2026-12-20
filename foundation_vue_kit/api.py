@@ -276,12 +276,48 @@ def legacy_desk_sidebars():
 	except Exception:
 		frappe.log_error(title="Foundation Vue Kit: could not read Desk sidebars")
 		return {}
+	# These versions make a sidebar for every module (Core, Custom, Geo…); Desk's
+	# Desktop shows only those its icons point to, so Home does the same.
+	shown = desktop_icon_sidebars()
 	return {
 		entry["label"]: {**entry, "name": entry["label"]}
 		for entry in (raw or {}).values()
+		if entry.get("label")
+		and entry["label"].casefold() in shown
 		# "My Workspaces" holds each user's private pages, not a module.
-		if entry.get("label") and "My Workspaces" not in entry["label"]
+		and "My Workspaces" not in entry["label"]
 	}
+
+
+def desktop_icon_sidebars():
+	"""Casefolded names of the sidebars Desk's Desktop shows the session user
+	(v16.0 to v16.49): those a visible Desktop Icon links to, either directly or
+	inside a visible folder, as Desk's get_desktop_icons decides. An app icon
+	with no icons inside it opens the sidebar of the same name."""
+	user = frappe.session.user
+	icons = frappe.get_all(
+		"Desktop Icon",
+		or_filters={"standard": 1, "owner": ["in", ["Administrator", user]]},
+		fields=["name", "label", "icon_type", "link_type", "link_to", "parent_icon", "hidden"],
+	)
+	limited = {}
+	for row in frappe.get_all(
+		"Has Role", filters={"parenttype": "Desktop Icon"}, fields=["parent", "role"], ignore_permissions=True
+	):
+		limited.setdefault(row.parent, set()).add(row.role)
+	roles = set(frappe.get_roles(user))
+	visible = [i for i in icons if not i.hidden and (not limited.get(i.name) or limited[i.name] & roles)]
+	top = {i.label for i in visible if not i.parent_icon}
+	visible = [i for i in visible if not i.parent_icon or i.parent_icon in top]
+	parents = {i.parent_icon for i in visible if i.parent_icon}
+
+	names = set()
+	for icon in visible:
+		if icon.link_type == "Workspace Sidebar" and icon.link_to:
+			names.add(icon.link_to.casefold())
+		elif icon.icon_type == "App" and icon.label not in parents:
+			names.add(icon.label.casefold())
+	return names
 
 
 def home_shells():
