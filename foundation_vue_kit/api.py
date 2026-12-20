@@ -375,6 +375,21 @@ def folder_module(folder, members):
 	one row gets its own heading; a member that is just one workspace stays a row."""
 	items, workspaces, doctypes, seen_ws, seen_dt = [], [], [], set(), set()
 	for mod in members:
+		# Desk calls a module's main workspace "Home" in its own sidebar; side by
+		# side in one folder that would be several "Home"s, so it takes the
+		# member's name (the icon's label, e.g. "My Village") instead.
+		renamed = {}
+		for item in mod["items"]:
+			if item["type"] == "Workspace" and (item.get("label") or "").casefold() == "home":
+				renamed[item["workspace"]] = mod["label"]
+		mod = {
+			**mod,
+			"items": [
+				{**item, "label": renamed[item["workspace"]]} if item.get("workspace") in renamed else item
+				for item in mod["items"]
+			],
+			"workspaces": [{**page, "label": renamed.get(page["name"], page["label"])} for page in mod["workspaces"]],
+		}
 		if len(mod["items"]) > 1:
 			items.append(
 				{"type": "Section Break", "label": mod["label"], "icon": None, "collapsible": False, "keep_closed": False}
