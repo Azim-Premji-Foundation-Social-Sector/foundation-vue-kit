@@ -137,18 +137,20 @@ def get_app_modules():
 		# workspace's cards.
 		workspace = readable_workspace(module_doc.get("workspace"))
 		if workspace:
-			workspace_items = workspace_sidebar_items(workspace, module_doc.icon)
+			desk_items = desk_sidebar_items(workspace, module_doc.icon)
+			workspace_items = workspace_sidebar_items(workspace, module_doc.icon) or desk_items
 			if not items:
 				items = workspace_items
 		doctypes = [i for i in items if i["type"] == "Link"]
 		if workspace:
 			known = {i["doctype_name"] for i in doctypes}
-			for item in workspace_items + workspace_shortcut_links(workspace, module_doc.icon):
+			for item in workspace_items + desk_items + workspace_shortcut_links(workspace, module_doc.icon):
 				if item["type"] == "Link" and item["doctype_name"] not in known:
 					known.add(item["doctype_name"])
 					doctypes.append(item)
 
-		if not doctypes and not any(i["type"] == "Page" for i in items):
+		# A linked workspace is enough: the module still has its Overview page.
+		if not doctypes and not workspace and not any(i["type"] == "Page" for i in items):
 			continue
 		modules.append(
 			{
@@ -224,6 +226,42 @@ def workspace_sidebar_items(workspace, icon=None):
 		items.append({"type": "Section Break", "label": card["label"], "icon": None})
 		items.extend(card["links"])
 	return items
+
+
+def desk_sidebar_items(workspace, icon=None):
+	"""The DocType links of the left sidebar Desk shows beside this workspace.
+	A v16 workspace often keeps its DocTypes there and has no link cards: newer
+	v16 builds store it per module (`Sidebar`), earlier ones per workspace
+	(`Workspace Sidebar`). Whichever this site has, and has rows in, is used."""
+	sources = []
+	if workspace.module and frappe.db.exists("DocType", "Sidebar"):
+		sidebar = frappe.db.get_value("Sidebar", {"module": workspace.module})
+		if sidebar:
+			sources.append(("Sidebar Item", "Sidebar", sidebar))
+	if frappe.db.exists("DocType", "Workspace Sidebar") and frappe.db.exists("Workspace Sidebar", workspace.name):
+		sources.append(("Workspace Sidebar Item", "Workspace Sidebar", workspace.name))
+
+	for child, parenttype, parent in sources:
+		filters = {"parenttype": parenttype, "parent": parent}
+		if frappe.get_meta(child).has_field("hidden"):
+			filters["hidden"] = 0
+		rows = frappe.get_all(child, filters=filters, fields=["type", "label", "link_type", "link_to"], order_by="idx asc")
+		items = []
+		for row in rows:
+			if row.type == "Section Break":
+				items.append({"type": "Section Break", "label": row.label, "icon": None})
+			elif row.type == "Link" and row.link_type == "DocType" and listable_doctype(row.link_to):
+				items.append(doctype_link(row.link_to, row.label, icon))
+		# Drop headings left with no links under them.
+		items = [
+			item
+			for index, item in enumerate(items)
+			if item["type"] != "Section Break"
+			or (index + 1 < len(items) and items[index + 1]["type"] != "Section Break")
+		]
+		if items:
+			return items
+	return []
 
 
 def workspace_shortcut_links(workspace, icon=None):

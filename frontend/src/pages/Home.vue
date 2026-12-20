@@ -88,7 +88,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { Dialog, Skeleton } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -99,6 +99,12 @@ import { setPageTitle } from "@/data/pageTitle";
 import { session } from "@/data/session";
 
 setPageTitle("Home");
+
+// The list is loaded once per page load; fetch it again on each visit so a
+// module just added or edited in App Module Setting shows without a reload.
+onMounted(() => {
+	if (modulesResource.data) modulesResource.fetch();
+});
 
 const route = useRoute();
 
