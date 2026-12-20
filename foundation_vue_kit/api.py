@@ -246,14 +246,42 @@ def desk_sidebars(user):
 	try:
 		from frappe.boot import get_module_sidebars
 	except ImportError:
-		# Before v16 there are no sidebars to read: App Module Settings only.
-		return {}
+		# Before v16.50 Desk built its sidebars another way (before v16, not at all).
+		return legacy_desk_sidebars()
 	try:
 		return get_module_sidebars() or {}
 	except Exception:
 		# A broken sidebar must not take the whole app down with it.
 		frappe.log_error(title="Foundation Vue Kit: could not read Desk sidebars")
 		return {}
+
+
+def legacy_desk_sidebars():
+	"""Desk's sidebars on v16.0 to v16.49, from `get_sidebar_items`, in the shape
+	`get_module_sidebars` gives from v16.50: keyed by the sidebar's name rather
+	than its lower-cased title. Empty before v16, which has no sidebars."""
+	import inspect
+
+	try:
+		from frappe.boot import get_sidebar_items
+	except ImportError:
+		return {}
+	try:
+		if inspect.signature(get_sidebar_items).parameters:
+			# It takes the workspaces the user may open. Every workspace is passed:
+			# desk_module checks each one itself (readable_workspace).
+			raw = get_sidebar_items(frappe.get_all("Workspace", pluck="name"))
+		else:
+			raw = get_sidebar_items()
+	except Exception:
+		frappe.log_error(title="Foundation Vue Kit: could not read Desk sidebars")
+		return {}
+	return {
+		entry["label"]: {**entry, "name": entry["label"]}
+		for entry in (raw or {}).values()
+		# "My Workspaces" holds each user's private pages, not a module.
+		if entry.get("label") and "My Workspaces" not in entry["label"]
+	}
 
 
 def home_shells():
