@@ -1,53 +1,60 @@
 <template>
 	<AppLayout no-sidebar>
-		<!-- The band continues the brand-coloured top bar, edge to edge. -->
-		<div class="brand-band -mx-5 -mt-4 mb-8 px-5 pb-8 pt-6 sm:-mx-6 sm:px-6">
-			<div class="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
-				<h1 class="text-2xl font-semibold leading-tight text-white sm:text-3xl">
-					{{ greeting }}
-				</h1>
-			</div>
-		</div>
-
-		<div class="mx-auto max-w-4xl">
-			<h2 class="mb-4 text-base font-semibold text-ink-gray-7">Your modules</h2>
-
-			<div
-				v-if="modulesResource.loading && !modulesResource.data"
-				class="grid grid-cols-3 gap-6 sm:grid-cols-4 md:grid-cols-6"
-			>
-				<div v-for="i in 4" :key="i" class="flex flex-col items-center gap-2">
-					<Skeleton class="h-16 w-16 rounded-2xl" />
-					<Skeleton class="h-3 w-16 rounded" />
+		<!-- The band continues the brand-coloured top bar, edge to edge; the apps
+    card overlaps it, on a light page. -->
+		<div class="-mx-5 -mt-4 min-h-[calc(100%+1rem)] bg-page pb-8 sm:-mx-6">
+			<div class="brand-band px-5 pb-20 pt-8 sm:px-6">
+				<div class="mx-auto max-w-5xl">
+					<h1 class="text-2xl font-semibold leading-tight text-white sm:text-[1.75rem]">
+						{{ greeting }}
+					</h1>
+					<p class="mt-1 text-base text-white/80">{{ today }}</p>
 				</div>
 			</div>
-			<div
-				v-else-if="!modules.length"
-				class="rounded-lg border border-dashed border-outline-gray-2 px-4 py-12 text-center text-sm text-ink-gray-5"
+
+			<section
+				class="relative mx-4 -mt-12 max-w-5xl rounded-2xl border border-outline-gray-1 bg-surface-base px-5 py-6 shadow-sm sm:mx-6 sm:px-8 sm:py-7 lg:mx-auto"
+				aria-labelledby="apps-heading"
 			>
-				No modules yet. Add an App Module Setting to put DocTypes on Home.
-			</div>
-			<!-- One icon per App Module Setting, in its colour. -->
-			<div v-else class="grid grid-cols-3 gap-x-2 gap-y-7 sm:grid-cols-4 md:grid-cols-6">
-				<button
-					v-for="mod in modules"
-					:key="mod.key"
-					type="button"
-					class="group flex flex-col items-center gap-2.5 rounded-xl py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-					@click="openModule(mod)"
+				<h2 id="apps-heading" class="mb-5 text-base font-semibold text-ink-gray-8">Apps</h2>
+
+				<div
+					v-if="modulesResource.loading && !modulesResource.data"
+					class="grid grid-cols-3 gap-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7"
 				>
-					<span
-						class="flex h-16 w-16 items-center justify-center rounded-[1.1rem] text-white shadow-sm transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
-						:class="mod.look.solid"
+					<div v-for="i in 4" :key="i" class="flex flex-col items-center gap-2.5">
+						<Skeleton class="h-16 w-16 rounded-2xl" />
+						<Skeleton class="h-3 w-16 rounded-3" />
+					</div>
+				</div>
+				<div
+					v-else-if="!modules.length"
+					class="rounded-xl border border-dashed border-outline-gray-2 px-4 py-12 text-center text-sm text-ink-gray-5"
+				>
+					Nothing to open yet. Modules appear here once they have a workspace or forms in Desk
+					that you can open.
+				</div>
+				<div v-else class="grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7">
+					<button
+						v-for="mod in modules"
+						:key="mod.key"
+						type="button"
+						class="group flex flex-col items-center gap-2.5 rounded-xl px-1 py-2 transition-colors duration-150 hover:bg-brand-tint focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+						@click="openModule(mod)"
 					>
-						<img v-if="mod.image" :src="mod.image" alt="" class="h-full w-full rounded-[1.1rem] object-cover" />
-						<LucideIcon v-else :name="mod.icon" class="h-7 w-7" />
-					</span>
-					<span class="line-clamp-2 text-sm font-medium leading-tight text-ink-gray-8">
-						{{ mod.label }}
-					</span>
-				</button>
-			</div>
+						<span
+							class="flex h-16 w-16 items-center justify-center rounded-2xl transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
+							:class="mod.image ? '' : mod.look.soft"
+						>
+							<img v-if="mod.image" :src="mod.image" alt="" class="h-full w-full rounded-2xl object-cover" />
+							<LucideIcon v-else :name="mod.icon" class="h-7 w-7" />
+						</span>
+						<span class="line-clamp-2 text-sm font-medium leading-tight text-ink-gray-8">
+							{{ mod.label }}
+						</span>
+					</button>
+				</div>
+			</section>
 		</div>
 
 		<!-- A module opens into its own icons: one per Desk workspace first, then
@@ -93,12 +100,12 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { Dialog, Skeleton } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
 import HomeTile from "@/components/HomeTile.vue";
 import LucideIcon from "@/components/LucideIcon.vue";
-import { modulesResource } from "@/data/modules";
+import { moduleHomeRoute, modulesResource } from "@/data/modules";
 import { setPageTitle } from "@/data/pageTitle";
 import { session } from "@/data/session";
 
@@ -111,6 +118,11 @@ onMounted(() => {
 });
 
 const route = useRoute();
+const router = useRouter();
+
+const today = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(
+	new Date()
+);
 
 const greeting = computed(() => {
 	const hour = new Date().getHours();
@@ -185,8 +197,10 @@ const modules = computed(() =>
 			image: mod.icon_image,
 			look: LOOKS[mod.color] || LOOKS.Blue,
 			groups: moduleGroups(mod),
+			desk: !!mod.desk,
+			source: mod,
 		}))
-		.filter((mod) => mod.groups.length)
+		.filter((mod) => mod.desk || mod.groups.length)
 );
 
 const openKey = ref(null);
@@ -198,8 +212,11 @@ const dialogOpen = computed({
 });
 const openMod = computed(() => modules.value.find((mod) => mod.key === openKey.value));
 
+// A Desk module opens like Desk: its page, with its sidebar. A module set up
+// only in App Module Setting opens its icons here.
 function openModule(mod) {
-	openKey.value = mod.key;
+	if (mod.desk) router.push(moduleHomeRoute(mod.source));
+	else openKey.value = mod.key;
 }
 
 // Arriving from a breadcrumb (Home?group=name): open that module's icons.

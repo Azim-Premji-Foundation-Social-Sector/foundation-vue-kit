@@ -4,6 +4,8 @@ import re
 import frappe
 from frappe import _
 from frappe.model import default_fields
+from frappe.utils import cint
+from frappe.utils.caching import request_cache
 
 # Doctypes the frontend can open through its generic list/form pages even
 # though no App Module Setting lists them - only for users who may write them.
@@ -83,113 +85,368 @@ def module_visible_to_user(module_doc, user_roles):
 
 @frappe.whitelist()
 def get_app_modules():
-	"""The frontend's navigation modules (App Module Setting), filtered to the
-	enabled ones visible to the current user's roles.
+	"""The frontend's navigation modules, as the current user may see them.
 
-	Shape: [{ name, label, description, icon, color, sidebar, items: [...], doctypes: [...] }], where `items` is the
-	module's ordered sidebar (Links, Pages, Section Breaks, Spacers) and
-	`doctypes` is the same list narrowed to Links."""
+	Each module of Desk's own navigation (v16 sidebars) comes in by itself, so a
+	site needs no setup. An App Module Setting matching one only changes how it
+	looks (label, icon, image, colour, order) or hides it; one matching none is a
+	module of its own, built from its rows as before.
+
+	Shape: [{ name, label, description, icon, icon_image, color, sidebar, desk,
+	workspaces: [...], items: [...], doctypes: [...] }], where `items` is the
+	module's ordered sidebar and `doctypes` every DocType it can open."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	user_roles = set(frappe.get_roles())
-	names = frappe.get_all("App Module Setting", pluck="name", order_by="sort_order asc")
+	settings = [
+		frappe.get_cached_doc("App Module Setting", name)
+		for name in frappe.get_all("App Module Setting", pluck="name", order_by="sort_order asc")
+	]
+	shells = home_shells()
+	overrides, own = match_overrides(settings, shells)
+	dock = dock_order(frappe.session.user)
 
 	modules = []
-	for name in names:
-		module_doc = frappe.get_cached_doc("App Module Setting", name)
+	for module_doc in own:
 		if not module_visible_to_user(module_doc, user_roles):
 			continue
-		items = []
-		for item in module_doc.doctypes or []:
-			kind = item.item_type or "Link"
-			if kind == "Link":
-				if not item.doctype_name:
-					continue
-				items.append(
-					{
-						"type": "Link",
-						"doctype_name": item.doctype_name,
-						"label": item.label or item.doctype_name,
-						"icon": item.icon or module_doc.icon or "file-text",
-						"route": item.route or frappe.scrub(item.doctype_name).replace("_", "-"),
-						"child": bool(item.child),
-					}
-				)
-			elif kind == "Page":
-				if not item.route:
-					continue
-				items.append(
-					{
-						"type": "Page",
-						"label": item.label or item.route,
-						"icon": item.icon or module_doc.icon or "file-text",
-						"route": item.route,
-					}
-				)
-			elif kind == "Section Break":
-				items.append({"type": "Section Break", "label": item.label, "icon": item.icon or None})
-			else:
-				items.append({"type": "Spacer"})
-
-		# A module linked to Desk workspaces also reaches the DocTypes those
-		# workspaces link to, so pages built in Desk work here without listing
-		# each DocType again. With no rows of its own, the module's sidebar is
-		# built from the workspaces: their cards, or else Desk's sidebar for them.
-		workspaces = module_workspaces(module_doc)
-		reachable = []
-		own_items = not items
-		for row, workspace in workspaces:
-			desk_items = desk_sidebar_items(workspace, module_doc.icon)
-			workspace_items = workspace_sidebar_items(workspace, module_doc.icon) or desk_items
-			if own_items:
-				if len(workspaces) == 1:
-					items = workspace_items
-				else:
-					links = [i for i in workspace_items if i["type"] == "Link"]
-					if links:
-						items.append({"type": "Section Break", "label": workspace_label(row, workspace), "icon": None})
-						items.extend(links)
-			reachable += (
-				workspace_items
-				+ desk_items
-				+ workspace_shortcut_links(workspace, module_doc.icon)
-				+ number_card_links(workspace, module_doc.icon)
-			)
-		doctypes = [i for i in items if i["type"] == "Link"]
-		known = {i["doctype_name"] for i in doctypes}
-		for item in reachable:
-			if item["type"] == "Link" and item["doctype_name"] not in known:
-				known.add(item["doctype_name"])
-				doctypes.append(item)
-
-		# A linked workspace is enough: the module still has its workspace pages.
-		if not doctypes and not workspaces and not any(i["type"] == "Page" for i in items):
+		mod = settings_module(module_doc)
+		if mod:
+			modules.append((module_doc.sort_order or 0, mod))
+	for shell, entry in shells.items():
+		override = overrides.get(shell)
+		if override and not module_visible_to_user(override, user_roles):
 			continue
-		modules.append(
-			{
-				"name": module_doc.name,
-				"label": module_doc.label,
-				"description": module_doc.description or "",
-				"icon": module_doc.icon or "file-text",
-				"icon_image": module_doc.get("icon_image") or None,
-				"color": module_doc.color or "Blue",
-				"sidebar": bool(module_doc.use_sidebar),
-				"workspaces": [
-					{
-						"name": workspace.name,
-						"label": workspace_label(row, workspace),
-						"icon": row.get("icon") or workspace.icon or module_doc.icon or "layout-dashboard",
-						"color": row.get("color") or module_doc.color or "Blue",
-						"icon_image": row.get("icon_image") or None,
-					}
-					for row, workspace in workspaces
-				],
-				"items": items,
-				"doctypes": doctypes,
-			}
+		# Hidden from Desk's rail by an admin: hidden here too, unless a setting brings it back.
+		if not override and shell in dock["hidden"]:
+			continue
+		try:
+			mod = desk_module(shell, entry, override)
+		except Exception:
+			# A sidebar in a shape this kit doesn't know (a newer Frappe) is left
+			# out; the other modules still show.
+			frappe.log_error(title=f"Foundation Vue Kit: could not read Desk sidebar {shell}")
+			continue
+		if mod:
+			order = override.sort_order if override and override.sort_order else 100 + dock["order"].get(shell, 900)
+			modules.append((order, mod))
+	modules.sort(key=lambda pair: (pair[0], pair[1]["label"].casefold()))
+	return [mod for _order, mod in modules]
+
+
+def settings_module(module_doc):
+	"""A module built from an App Module Setting's own rows (one matching no
+	Desk sidebar), or None when it has nothing to show."""
+	items = []
+	for item in module_doc.doctypes or []:
+		kind = item.item_type or "Link"
+		if kind == "Link":
+			if not item.doctype_name:
+				continue
+			items.append(
+				{
+					"type": "Link",
+					"doctype_name": item.doctype_name,
+					"label": item.label or item.doctype_name,
+					"icon": item.icon or module_doc.icon or "file-text",
+					"route": item.route or frappe.scrub(item.doctype_name).replace("_", "-"),
+					"child": bool(item.child),
+				}
+			)
+		elif kind == "Page":
+			if not item.route:
+				continue
+			items.append(
+				{
+					"type": "Page",
+					"label": item.label or item.route,
+					"icon": item.icon or module_doc.icon or "file-text",
+					"route": item.route,
+				}
+			)
+		elif kind == "Section Break":
+			items.append({"type": "Section Break", "label": item.label, "icon": item.icon or None})
+		else:
+			items.append({"type": "Spacer"})
+
+	# A module linked to Desk workspaces also reaches the DocTypes those
+	# workspaces link to, so pages built in Desk work here without listing
+	# each DocType again. With no rows of its own, the module's sidebar is
+	# built from the workspaces: their cards, or else Desk's sidebar for them.
+	workspaces = module_workspaces(module_doc)
+	reachable = []
+	own_items = not items
+	for row, workspace in workspaces:
+		desk_items = desk_sidebar_items(workspace, module_doc.icon)
+		workspace_items = workspace_sidebar_items(workspace, module_doc.icon) or desk_items
+		if own_items:
+			if len(workspaces) == 1:
+				items = workspace_items
+			else:
+				links = [i for i in workspace_items if i["type"] == "Link"]
+				if links:
+					items.append({"type": "Section Break", "label": workspace_label(row, workspace), "icon": None})
+					items.extend(links)
+		reachable += (
+			workspace_items
+			+ desk_items
+			+ workspace_shortcut_links(workspace, module_doc.icon)
+			+ number_card_links(workspace, module_doc.icon)
+			+ quick_list_links(workspace, module_doc.icon)
 		)
-	return modules
+	doctypes = [i for i in items if i["type"] == "Link"]
+	known = {i["doctype_name"] for i in doctypes}
+	for item in reachable:
+		if item["type"] == "Link" and item["doctype_name"] not in known:
+			known.add(item["doctype_name"])
+			doctypes.append(item)
+
+	# A linked workspace is enough: the module still has its workspace pages.
+	if not doctypes and not workspaces and not any(i["type"] == "Page" for i in items):
+		return None
+	return (
+		{
+			"name": module_doc.name,
+			"label": module_doc.label,
+			"description": module_doc.description or "",
+			"icon": module_doc.icon or "file-text",
+			"icon_image": module_doc.get("icon_image") or None,
+			"color": module_doc.color or "Blue",
+			"sidebar": bool(module_doc.use_sidebar),
+			"workspaces": [
+				{
+					"name": workspace.name,
+					"label": workspace_label(row, workspace),
+					"icon": row.get("icon") or workspace.icon or module_doc.icon or "layout-dashboard",
+					"color": row.get("color") or module_doc.color or "Blue",
+					"icon_image": row.get("icon_image") or None,
+				}
+				for row, workspace in workspaces
+			],
+			"items": items,
+			"doctypes": doctypes,
+		}
+	)
+
+
+# --- Desk navigation (v16) ---------------------------------------------------
+# Desk's own sidebars, already narrowed to what the user may open, read through
+# the same function Desk's boot uses, so the rules can't drift apart.
+
+# The framework's own modules (Build, Users, Email ...) are admin tools that stay
+# in Desk; a custom module made in Desk is kept whichever app it was put under.
+FRAMEWORK_APPS = {"frappe"}
+KIT_MODULE = "Foundation Vue Kit"
+
+
+@request_cache
+def desk_sidebars(user):
+	"""Desk's sidebars for `user` (the session user); the argument only keys the cache."""
+	try:
+		from frappe.boot import get_module_sidebars
+	except ImportError:
+		# Before v16 there are no sidebars to read: App Module Settings only.
+		return {}
+	try:
+		return get_module_sidebars() or {}
+	except Exception:
+		# A broken sidebar must not take the whole app down with it.
+		frappe.log_error(title="Foundation Vue Kit: could not read Desk sidebars")
+		return {}
+
+
+def home_shells():
+	"""{sidebar name: sidebar} for the Desk sidebars that belong on Home."""
+	sidebars = desk_sidebars(frappe.session.user)
+	if not sidebars:
+		return {}
+	custom = set(frappe.get_all("Module Def", filters={"custom": 1}, pluck="name"))
+	return {
+		shell: entry
+		for shell, entry in sidebars.items()
+		if entry.get("module") != KIT_MODULE
+		and (entry.get("module") in custom or entry.get("app") not in FRAMEWORK_APPS)
+	}
+
+
+@request_cache
+def dock_order(user):
+	"""The order of sidebars on Desk's left rail, and those an admin hid from it, for
+	`user` (the session user); the argument only keys the cache."""
+	result = {"order": {}, "hidden": set()}
+	try:
+		from frappe.desk.doctype.dock.dock import resolve_dock
+
+		rails = resolve_dock()
+	except Exception:
+		# No dock (older v16) or a broken one: Home falls back to alphabetical order.
+		return result
+	for rail in rails.values():
+		for entry in rail:
+			if entry.get("link_type") != "Sidebar" or not entry.get("link_to"):
+				continue
+			if entry.get("hidden"):
+				result["hidden"].add(entry["link_to"])
+			else:
+				result["order"].setdefault(entry["link_to"], len(result["order"]))
+	return result
+
+
+def match_overrides(settings, shells):
+	"""Split App Module Settings into overrides of a Desk sidebar (same name, or
+	all its workspaces inside that sidebar) and modules of their own."""
+	by_name = {shell.casefold(): shell for shell in shells}
+	overrides, own = {}, []
+	for doc in settings:
+		shell = by_name.get((doc.module_name or doc.name or "").casefold())
+		if not shell:
+			listed = {row.workspace for row in doc.get("workspaces") or [] if row.workspace}
+			if not listed and doc.get("workspace"):
+				listed = {doc.workspace}
+			shell = next(
+				(name for name, entry in shells.items() if listed and listed <= set(entry.get("workspaces") or [])),
+				None,
+			)
+		if shell and shell not in overrides:
+			overrides[shell] = doc
+		else:
+			own.append(doc)
+	return overrides, own
+
+
+def desk_href(item):
+	"""Where a sidebar row the kit has no page for opens in Desk."""
+	from urllib.parse import quote
+
+	link_type, link_to = item.get("link_type"), item.get("link_to") or ""
+	if link_type == "URL":
+		return item.get("url") or None
+	if not link_to:
+		return None
+	if link_type == "Report":
+		report = item.get("report") or {}
+		if report.get("report_type") == "Report Builder" and report.get("ref_doctype"):
+			return f"/desk/{frappe.scrub(report['ref_doctype']).replace('_', '-')}/view/report/{quote(link_to)}"
+		return f"/desk/query-report/{quote(link_to)}"
+	if link_type == "Page":
+		return f"/desk/{quote(link_to)}"
+	if link_type == "Dashboard":
+		return f"/desk/dashboard-view/{quote(link_to)}"
+	if link_type == "DocType" and frappe.db.exists("DocType", link_to) and frappe.get_meta(link_to).issingle:
+		# A settings form: the kit's list and form pages don't open singles.
+		return f"/desk/{frappe.scrub(link_to).replace('_', '-')}"
+	return None
+
+
+def desk_module(shell, entry, override=None):
+	"""One Desk sidebar as a kit module: its rows in Desk's order with their
+	groups, its workspaces as pages here and every DocType it reaches."""
+	from foundation_vue_kit.foundation_vue_kit.doctype.app_module_setting.app_module_setting import DESK_COLORS
+
+	rows = {row.workspace: row for row in (override.get("workspaces") or [])} if override else {}
+	icon = (override.icon if override else None) or entry.get("header_icon") or "layout-dashboard"
+	items, workspaces, reachable, seen = [], [], [], set()
+
+	for it in entry.get("items") or []:
+		kind = it.get("type")
+		if kind == "Section Break":
+			items.append(
+				{
+					"type": "Section Break",
+					"label": it.get("label"),
+					"icon": it.get("icon"),
+					"collapsible": bool(it.get("collapsible")),
+					"keep_closed": bool(it.get("keep_closed")),
+				}
+			)
+			continue
+		if kind == "Spacer":
+			items.append({"type": "Spacer"})
+			continue
+		if kind != "Link":
+			continue
+		link_type, link_to, child = it.get("link_type"), it.get("link_to"), bool(it.get("child"))
+		if link_type == "Workspace":
+			ws = readable_workspace(link_to)
+			if not ws or ws.name in seen:
+				continue
+			seen.add(ws.name)
+			row = rows.get(ws.name) or frappe._dict()
+			page = {
+				"name": ws.name,
+				"label": row.get("label") or it.get("label") or ws.title or ws.name,
+				"icon": row.get("icon") or ws.icon or it.get("icon") or icon,
+				"color": row.get("color") or DESK_COLORS.get((ws.indicator_color or "").lower()),
+				"icon_image": row.get("icon_image") or None,
+			}
+			workspaces.append(page)
+			items.append(
+				{"type": "Workspace", "workspace": ws.name, "label": page["label"], "icon": page["icon"], "child": child}
+			)
+			reachable += (
+				[link for card in workspace_cards(ws, icon) for link in card["links"]]
+				+ workspace_shortcut_links(ws, icon)
+				+ number_card_links(ws, icon)
+				+ quick_list_links(ws, icon)
+			)
+		elif link_type == "DocType" and listable_doctype(link_to):
+			link = doctype_link(link_to, it.get("label"), it.get("icon") or icon)
+			link["child"] = child
+			# Only an icon set on the row itself: the sidebar shows rows without one as text.
+			link["own_icon"] = it.get("icon") or None
+			# A sidebar link can open a filtered list ("Open Referrals").
+			filters = sidebar_filters(it.get("filters"))
+			if filters:
+				link["filters"] = filters
+			items.append(link)
+		else:
+			href = desk_href(it)
+			if href:
+				items.append(
+					{
+						"type": "External",
+						"label": it.get("label") or link_to,
+						"icon": it.get("icon") or icon,
+						"href": href,
+						"child": child,
+					}
+				)
+
+	# A heading whose rows were all left out (no permission) goes too.
+	items = [
+		item
+		for index, item in enumerate(items)
+		if item["type"] != "Section Break"
+		or (index + 1 < len(items) and items[index + 1]["type"] not in ("Section Break", "Spacer"))
+	]
+	doctypes = [item for item in items if item["type"] == "Link"]
+	known = {item["doctype_name"] for item in doctypes}
+	for item in reachable:
+		if item["doctype_name"] not in known:
+			known.add(item["doctype_name"])
+			doctypes.append(item)
+	if not workspaces and not doctypes and not any(item["type"] == "External" for item in items):
+		return None
+
+	color = (
+		(override.color if override else None) or next((w["color"] for w in workspaces if w["color"]), None) or "Blue"
+	)
+	for page in workspaces:
+		page["color"] = page["color"] or color
+	return {
+		"name": shell,
+		"label": (override.label if override else None) or entry.get("label") or shell,
+		"description": (override.description if override else None) or "",
+		"icon": icon,
+		"icon_image": (override.get("icon_image") if override else None) or None,
+		"color": color,
+		"sidebar": True,
+		"desk": True,
+		"workspaces": workspaces,
+		"items": items,
+		"doctypes": doctypes,
+	}
 
 
 # --- Desk workspaces ---------------------------------------------------------
@@ -238,6 +495,18 @@ def listable_doctype(doctype):
 	if meta.istable or meta.issingle:
 		return False
 	return bool(frappe.has_permission(doctype, "read"))
+
+
+def sidebar_filters(raw):
+	"""A Desk sidebar link's filters as [[doctype, field, op, value]], or None."""
+	try:
+		parsed = json.loads(raw) if isinstance(raw, str) else raw
+	except ValueError:
+		return None
+	if not isinstance(parsed, list):
+		return None
+	filters = [list(f)[:4] for f in parsed if isinstance(f, list | tuple) and len(f) >= 4]
+	return filters or None
 
 
 def doctype_link(doctype, label, icon):
@@ -328,15 +597,80 @@ def number_card_links(workspace, icon=None):
 	return links
 
 
+def quick_list_links(workspace, icon=None):
+	"""Links to the DocTypes the workspace's quick lists show, for the same reason."""
+	return [
+		doctype_link(row.document_type, row.document_type, icon)
+		for row in workspace.quick_lists or []
+		if listable_doctype(row.document_type)
+	]
+
+
+def workspace_blocks(workspace):
+	"""The workspace's content blocks in order, as (type, data). Desk only draws
+	what is placed in `content`, so neither does this page."""
+	try:
+		blocks = json.loads(workspace.content or "[]")
+	except ValueError:
+		return []
+	return [(block.get("type"), block.get("data") or {}) for block in blocks if isinstance(block, dict)]
+
+
+def block_text(data):
+	"""A header or paragraph block's text, without Desk's HTML around it."""
+	from frappe.utils import strip_html
+
+	return strip_html(data.get("text") or "").replace("&nbsp;", " ").strip()
+
+
+# Desk's wording for each comparison period of a number card.
+STATS_PERIODS = {
+	"Daily": "since yesterday",
+	"Weekly": "since last week",
+	"Monthly": "since last month",
+	"Yearly": "since last year",
+}
+
+
+def number_card_stats(card_name, value):
+	"""Desk's "↗ 1% since yesterday" for a card that turns it on, else None."""
+	card = frappe.get_cached_doc("Number Card", card_name)
+	if not card.show_percentage_stats or (card.type or "Document Type") != "Document Type":
+		return None
+	try:
+		# Imported here, inside the try: if a later Frappe moves it, only the
+		# comparison goes, not the whole page.
+		from frappe.desk.doctype.number_card.number_card import get_percentage_difference
+
+		change = get_percentage_difference(card.as_dict(), card.filters_json or "[]", value)
+	except Exception:
+		# The comparison is a nice-to-have: a failure leaves the card's number alone.
+		return None
+	if change is None:
+		return None
+	return {"change": round(float(change), 1), "period": STATS_PERIODS.get(card.stats_time_interval, "")}
+
+
+# Each workspace widget block names its widget under this key in `content`.
+WIDGET_NAME_KEYS = {
+	"number_card": "number_card_name",
+	"chart": "chart_name",
+	"shortcut": "shortcut_name",
+	"card": "card_name",
+	"quick_list": "quick_list_name",
+	"custom_block": "custom_block_name",
+}
+
+
 def workspace_block_order(workspace):
 	"""Names of each widget type in the order the workspace page shows them.
 	Desk only draws what is placed in `content`, so neither does this page."""
-	order = {"number_card": [], "chart": [], "shortcut": [], "card": []}
+	order = {kind: [] for kind in WIDGET_NAME_KEYS}
 	try:
 		blocks = json.loads(workspace.content or "[]")
 	except ValueError:
 		return order
-	keys = {"number_card": "number_card_name", "chart": "chart_name", "shortcut": "shortcut_name", "card": "card_name"}
+	keys = WIDGET_NAME_KEYS
 	for block in blocks:
 		kind = block.get("type")
 		if kind in keys:
@@ -344,6 +678,48 @@ def workspace_block_order(workspace):
 			if name:
 				order[kind].append(name)
 	return order
+
+
+QUICK_LIST_ROWS = 5
+
+
+def quick_list_data(row):
+	"""A workspace Quick List: the latest records of its DocType matching its
+	filters, as Desk shows them, through get_list so only what the user may
+	read. None if the list can't be read."""
+	meta = frappe.get_meta(row.document_type)
+	filters = [
+		list(f)[:4] for f in frappe.parse_json(row.quick_list_filter or "[]") or [] if isinstance(f, list)
+	]
+	title_field = meta.title_field if meta.title_field and meta.has_field(meta.title_field) else None
+	fields = ["name", "modified"] + ([title_field] if title_field else [])
+	try:
+		records = frappe.get_list(
+			row.document_type, filters=filters, fields=fields, order_by="modified desc", limit=QUICK_LIST_ROWS
+		)
+	except frappe.PermissionError:
+		return None
+	return {
+		"filters": filters,
+		"records": [
+			{"name": r.name, "title": (r.get(title_field) if title_field else None) or r.name, "modified": r.modified}
+			for r in records
+		],
+	}
+
+
+def custom_block_content(block_name):
+	"""A Custom HTML Block's html, css and script for a user Desk would show it
+	to (read permission and its roles, as Desk checks), else None."""
+	if not frappe.db.exists("Custom HTML Block", block_name):
+		return None
+	block = frappe.get_doc("Custom HTML Block", block_name)
+	if not frappe.has_permission("Custom HTML Block", doc=block):
+		return None
+	allowed = {r.role for r in block.roles}
+	if allowed and not allowed & set(frappe.get_roles()):
+		return None
+	return {"html": block.html or "", "style": block.style or "", "script": block.script or ""}
 
 
 def number_card_value(card_name):
@@ -423,7 +799,16 @@ def get_module_page(module: str, workspace: str | None = None):
 	page = {"name": mod["name"], "label": mod["label"], "icon": mod["icon"], "color": mod["color"], "workspace": entry}
 	workspace = readable_workspace(entry["name"]) if entry else None
 	if not workspace:
-		return {**page, "number_cards": [], "charts": [], "shortcuts": [], "cards": []}
+		return {
+			**page,
+			"blocks": [],
+			"number_cards": [],
+			"charts": [],
+			"shortcuts": [],
+			"cards": [],
+			"quick_lists": [],
+			"custom_blocks": [],
+		}
 
 	order = workspace_block_order(workspace)
 	routes = {i["doctype_name"]: i["route"] for i in mod["doctypes"]}
@@ -445,7 +830,14 @@ def get_module_page(module: str, workspace: str | None = None):
 			route = routes[card.document_type]
 			filters = [list(f)[:4] for f in frappe.parse_json(card.filters_json or "[]") or [] if isinstance(f, list)]
 		number_cards.append(
-			{"label": label, "value": value, "color": card.color or None, "route": route, "filters": filters}
+			{
+				"label": label,
+				"value": value,
+				"color": card.color or None,
+				"route": route,
+				"filters": filters,
+				"stats": number_card_stats(row.number_card_name, value),
+			}
 		)
 
 	charts = []
@@ -480,13 +872,108 @@ def get_module_page(module: str, workspace: str | None = None):
 		if label in link_cards
 	]
 
+	quick_lists = []
+	quick_lists_by_label = by_label(workspace.quick_lists, "label")
+	for label in order["quick_list"]:
+		row = quick_lists_by_label.get(label)
+		if row and row.document_type in routes:
+			data = quick_list_data(row)
+			if data is not None:
+				quick_lists.append({"label": label, "route": routes[row.document_type], **data})
+
+	custom_blocks = []
+	custom_by_label = by_label(workspace.custom_blocks, "label")
+	for label in order["custom_block"]:
+		row = custom_by_label.get(label)
+		block = custom_block_content(row.custom_block_name) if row else None
+		if block:
+			custom_blocks.append({"label": label, **block})
+
+	# Desk's layout, block by block: headings and paragraphs between the widgets,
+	# each widget named by its label, so the page can group them in Desk's order.
+	shown = {
+		"number_card": {c["label"] for c in number_cards},
+		"chart": {c["label"] for c in charts},
+		"shortcut": {c["label"] for c in shortcuts},
+		"card": {c["label"] for c in cards},
+		"quick_list": {c["label"] for c in quick_lists},
+		"custom_block": {c["label"] for c in custom_blocks},
+	}
+	name_keys = WIDGET_NAME_KEYS
+	blocks = []
+	for kind, data in workspace_blocks(workspace):
+		if kind in ("header", "paragraph"):
+			text = block_text(data)
+			if text:
+				blocks.append({"type": kind, "text": text})
+		elif kind in name_keys and data.get(name_keys[kind]) in shown[kind]:
+			blocks.append({"type": kind, "label": data[name_keys[kind]]})
+	# A heading left with nothing under it (its widgets hidden from this user) goes too.
+	blocks = [
+		block
+		for index, block in enumerate(blocks)
+		if block["type"] != "header"
+		or (index + 1 < len(blocks) and blocks[index + 1]["type"] not in ("header",))
+	]
+
 	return {
 		**page,
 		"can_add_cards": can_add_number_card(workspace),
+		"blocks": blocks,
 		"number_cards": number_cards,
 		"charts": charts,
 		"shortcuts": shortcuts,
 		"cards": cards,
+		"quick_lists": quick_lists,
+		"custom_blocks": custom_blocks,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_new_doc_options():
+	"""The forms the user may start a new record in, grouped by module, for the
+	header's "+ New" menu. Child tables and single DocTypes can't be made alone."""
+	groups, seen = [], set()
+	for mod in get_app_modules():
+		items = []
+		for item in mod["doctypes"]:
+			doctype = item["doctype_name"]
+			if doctype in seen or not frappe.db.exists("DocType", doctype):
+				continue
+			meta = frappe.get_meta(doctype)
+			if meta.istable or meta.issingle or not frappe.has_permission(doctype, "create"):
+				continue
+			seen.add(doctype)
+			items.append({"doctype": doctype, "label": item["label"], "route": item["route"], "icon": item["icon"]})
+		if items:
+			groups.append({"module": mod["label"], "items": items})
+	return groups
+
+
+@frappe.whitelist(methods=["GET"])
+def get_client_scripts(doctype: str):
+	"""The enabled Form Client Scripts of a DocType and of its child tables, for
+	the Vue form to run as Desk would. Desk hands these to anyone who can open
+	the form, so the same read permission is asked here."""
+	if not frappe.has_permission(doctype, "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	doctypes = [doctype] + [
+		df.options for df in frappe.get_meta(doctype).get_table_fields() if df.options
+	]
+	scripts = frappe.get_all(
+		"Client Script",
+		filters={"dt": ["in", doctypes], "enabled": 1},
+		fields=["name", "dt", "view", "script"],
+		order_by="creation asc",
+	)
+	# List view scripts belong to Desk's list page; an empty view means Form.
+	# The user's own roles go along because scripts ask frappe.user.has_role(),
+	# which Desk answers from its boot data.
+	return {
+		"scripts": [
+			{"name": s.name, "dt": s.dt, "script": s.script} for s in scripts if s.view != "List"
+		],
+		"roles": frappe.get_roles(),
 	}
 
 
@@ -697,20 +1184,14 @@ def linked_count(doctype, filters):
 	return rows[0]["count"] if rows else 0
 
 
-@frappe.whitelist(methods=["GET"])
-def get_form_connections(doctype: str, name: str):
-	"""Connections for one record, grouped as Desk groups them. Each item gives
-	the filter that finds the linked records, so the list can open with it, and
-	the field to prefill when making a new one (external links only)."""
-	doc = frappe.get_doc(doctype, name)
-	doc.check_permission("read")
-	data = frappe.get_meta(doctype).get_dashboard_data()
+def form_connection_items(doc):
+	"""(group label, linked DocType, filters, field to prefill) for each of a
+	record's Desk connections the user may read. Filters are built here, never
+	taken from the browser, so they can only find records linked to `doc`."""
+	data = frappe.get_meta(doc.doctype).get_dashboard_data()
 	non_standard = data.non_standard_fieldnames or {}
 	internal = data.internal_links or {}
-
-	groups = []
 	for group in data.transactions or []:
-		items = []
 		for linked in group.get("items") or []:
 			if not frappe.db.exists("DocType", linked) or not frappe.has_permission(linked, "read"):
 				continue
@@ -720,21 +1201,58 @@ def get_form_connections(doctype: str, name: str):
 				names = sorted({row.get(link_fieldname) for row in doc.get(table_fieldname) or [] if row.get(link_fieldname)})
 				if not names:
 					continue
-				filters = [[linked, "name", "in", names]]
-				new_field = None
+				yield group.get("label") or "", linked, [[linked, "name", "in", names]], None
 			else:
 				fieldname = (group.get("fieldnames") or {}).get(linked) or non_standard.get(linked) or data.fieldname
 				if not fieldname:
 					continue
-				filters = [[linked, fieldname, "=", name]]
 				new_field = fieldname if frappe.get_meta(linked).has_field(fieldname) else None
-			count = linked_count(linked, filters)
-			if count is None:
-				continue
-			items.append({"doctype": linked, "count": count, "filters": filters, "new_field": new_field})
-		if items:
-			groups.append({"label": group.get("label") or "", "items": items})
-	return {"groups": groups}
+				yield group.get("label") or "", linked, [[linked, fieldname, "=", doc.name]], new_field
+
+
+@frappe.whitelist(methods=["GET"])
+def get_form_connections(doctype: str, name: str):
+	"""Connections for one record, grouped as Desk groups them. Each item gives
+	the filter that finds the linked records, so the list can open with it, and
+	the field to prefill when making a new one (external links only)."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+
+	groups = {}
+	for label, linked, filters, new_field in form_connection_items(doc):
+		count = linked_count(linked, filters)
+		if count is None:
+			continue
+		groups.setdefault(label, []).append(
+			{"doctype": linked, "count": count, "filters": filters, "new_field": new_field}
+		)
+	return {"groups": [{"label": label, "items": items} for label, items in groups.items()]}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_connection_records(doctype: str, name: str, link_doctype: str, limit: int = 5):
+	"""The newest records behind one connection, so its card can open into a
+	list of them. get_list applies the user's own permissions, as the count does."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	filters = next((f for _label, linked, f, _new in form_connection_items(doc) if linked == link_doctype), None)
+	if filters is None:
+		frappe.throw(_("{0} is not connected to {1}.").format(link_doctype, doctype))
+
+	meta = frappe.get_meta(link_doctype)
+	title_field = meta.title_field if meta.title_field and meta.has_field(meta.title_field) else None
+	fields = ["name", "creation"] + ([title_field] if title_field else [])
+	rows = frappe.get_list(
+		link_doctype,
+		filters=filters,
+		fields=fields,
+		order_by="creation desc",
+		limit_page_length=min(max(cint(limit), 1), 20),
+	)
+	return [
+		{"name": r.name, "title": r.get(title_field) if title_field else None, "creation": r.creation}
+		for r in rows
+	]
 
 
 @frappe.whitelist(methods=["POST"])

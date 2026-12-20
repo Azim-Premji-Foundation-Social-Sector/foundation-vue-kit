@@ -10,9 +10,13 @@
 		<div class="flex min-h-0 flex-1">
 			<!-- Only a module set to "Use Sidebar" has one; everything else is a tile on Home. -->
 			<AppSidebar v-if="hasSidebar" :show-header="false" />
-			<main class="min-w-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
-				<Breadcrumbs v-if="!isHome" class="mb-2" />
-				<slot />
+			<main class="min-w-0 flex-1 overflow-y-auto bg-page px-5 py-4 sm:px-6">
+				<!-- A contained page (the workspace) sits centred at a readable width,
+        breadcrumbs included, so both sides keep the same space on wide screens. -->
+				<div :class="contained && 'mx-auto w-full max-w-[75rem]'">
+					<Breadcrumbs v-if="!isHome" class="mb-2" />
+					<slot />
+				</div>
 			</main>
 		</div>
 	</div>
@@ -30,6 +34,7 @@ import { activeModule } from "@/data/modules";
 
 const props = defineProps({
 	noSidebar: { type: Boolean, default: false },
+	contained: { type: Boolean, default: false },
 });
 
 const route = useRoute();

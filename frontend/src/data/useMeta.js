@@ -76,15 +76,18 @@ export function useFormTabs(metaResource) {
 			tables: [],
 		});
 
+		// A hidden tab or section hides what is in it, as in desk (a form script
+		// can hide one with toggle_display), rather than letting its fields spill
+		// into the one before.
 		const tabs = [newTab()];
 		for (const f of meta.fields) {
 			if (f.fieldtype === "Tab Break") {
-				if (!f.hidden) tabs.push(newTab(f));
+				tabs.push({ ...newTab(f), hidden: !!f.hidden });
 				continue;
 			}
 			const tab = tabs[tabs.length - 1];
 			if (f.fieldtype === "Section Break") {
-				if (!f.hidden) tab.sections.push(newSection(f));
+				tab.sections.push({ ...newSection(f), hidden: !!f.hidden });
 				continue;
 			}
 			const section = tab.sections[tab.sections.length - 1];
@@ -92,7 +95,7 @@ export function useFormTabs(metaResource) {
 				section.columns.push([]);
 				continue;
 			}
-			if (!isDisplayField(f)) continue;
+			if (tab.hidden || section.hidden || !isDisplayField(f)) continue;
 			if (f.fieldtype === "Table") tab.tables.push({ ...f, afterSection: section.id });
 			else section.columns[section.columns.length - 1].push(f);
 		}
@@ -102,9 +105,9 @@ export function useFormTabs(metaResource) {
 				...tab,
 				sections: tab.sections
 					.map((s) => ({ ...s, columns: s.columns.filter((c) => c.length) }))
-					.filter((s) => s.columns.length),
+					.filter((s) => !s.hidden && s.columns.length),
 			}))
-			.filter((tab) => tab.sections.length || tab.tables.length);
+			.filter((tab) => !tab.hidden && (tab.sections.length || tab.tables.length));
 	});
 }
 

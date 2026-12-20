@@ -44,6 +44,9 @@ export function findModuleByName(name) {
 // with its icons open.
 export function moduleHomeRoute(mod) {
 	if (mod?.workspaces?.length) return { name: "ModulePage", params: { moduleName: mod.name } };
+	// A Desk module with no workspace opens its first list, as Desk does.
+	const first = mod?.desk && mod.doctypes?.[0];
+	if (first) return { name: "DoctypeList", params: { doctypeRoute: first.route } };
 	return { name: "Home", query: { group: mod?.name || mod?.label } };
 }
 

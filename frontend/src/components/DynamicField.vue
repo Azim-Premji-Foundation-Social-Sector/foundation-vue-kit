@@ -18,7 +18,7 @@
 					v-if="isImageField"
 					:src="safeFileUrl"
 					alt=""
-					class="h-20 w-28 flex-shrink-0 rounded object-cover"
+					class="h-20 w-28 flex-shrink-0 rounded-3 object-cover"
 				/>
 				<span
 					v-else
@@ -61,6 +61,7 @@
 							Choose from files
 						</Button>
 						<Button
+							v-if="allowUpload"
 							variant="ghost"
 							icon-left="lucide-upload"
 							:loading="uploading"
@@ -112,6 +113,7 @@
 			:key="linkField.options"
 			:field="linkField"
 			:filters="linkFilters"
+			:get-query="getQuery"
 			:reference-doctype="field.parent || doctype"
 			:disabled="isReadOnly"
 			:model-value="modelValue"
@@ -187,6 +189,13 @@ const props = defineProps({
 });
 const emit = defineEmits(["update:modelValue"]);
 const pickerOpen = ref(false);
+
+// The kit's own settings (logo, module and workspace icons) take only files
+// already on the site; records' own attachments can still be uploaded.
+const PICK_ONLY_DOCTYPES = ["App Setting", "App Module Setting", "App Module Workspace"];
+const allowUpload = computed(
+	() => !PICK_ONLY_DOCTYPES.includes(props.field.parent || props.doctype)
+);
 
 const isVisible = computed(() =>
 	evaluateDependsOn(props.field.depends_on, props.siblingValues, props.parentValues)
@@ -327,6 +336,13 @@ const linkFilters = computed(() => {
 	}
 	return result;
 });
+
+// A Desk form script's set_query for this field, asked when the list opens.
+const getQuery = computed(() =>
+	typeof props.field.__get_query === "function"
+		? () => props.field.__get_query(props.siblingValues)
+		: null
+);
 
 const isImageField = computed(() => props.field.fieldtype === "Attach Image");
 // Only a stored file or a web address may become a link.

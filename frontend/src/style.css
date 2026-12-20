@@ -16,6 +16,17 @@
   --brand-soft-text: color-mix(in srgb, var(--brand) 45%, white);
 }
 
+/* Light tints of the brand colour: the page behind the cards, table headers,
+   hover rows and card hover lines. Mixed with frappe-ui's own surfaces, so they
+   follow each site's brand and turn dark in dark mode by themselves. */
+:root,
+[data-theme="dark"] {
+  --page-bg: color-mix(in oklch, var(--brand) 4%, var(--surface-gray-1));
+  --brand-tint: color-mix(in oklch, var(--brand) 6%, var(--surface-base));
+  --brand-tint-strong: color-mix(in oklch, var(--brand) 12%, var(--surface-base));
+  --brand-line: color-mix(in oklch, var(--brand) 35%, var(--surface-base));
+}
+
 body {
   margin: 0;
 }
@@ -55,4 +66,42 @@ body {
 .btn-brand:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* The workspace page grid: full-width rows, two short sections side by side
+   on wide screens. Inside a row the cards share the width equally (--n cards
+   of numbers, up to 4 a row), so no row ends in an empty gap. */
+.ws-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 1.75rem;
+}
+.ws-full > div,
+.ws-half > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.ws-nums,
+.ws-links,
+.ws-wide,
+.ws-shortcuts {
+  display: grid;
+  gap: 1rem;
+}
+.ws-nums,
+.ws-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ws-links,
+.ws-wide { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) {
+  .ws-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .ws-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-full { grid-column: 1 / -1; }
+  .ws-nums { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+  .ws-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ws-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

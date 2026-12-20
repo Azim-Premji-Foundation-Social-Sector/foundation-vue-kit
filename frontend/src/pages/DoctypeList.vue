@@ -26,16 +26,22 @@
 		</PageHeader>
 
 		<div v-if="metaResource.loading && !metaResource.data" class="space-y-2">
-			<Skeleton v-for="i in 5" :key="i" class="h-10 rounded" />
+			<Skeleton v-for="i in 5" :key="i" class="h-10 rounded-3" />
 		</div>
 		<ErrorMessage v-else-if="metaResource.error" :message="metaResource.error" />
 
-		<template v-else-if="metaResource.data">
-			<!-- Toolbar: search and quick filters on the left; sort and refresh on the right. -->
-			<div class="mb-4 flex flex-wrap items-center gap-2">
+		<!-- From sm up the list sits in one white card: toolbar, rows, then the row
+    count. On a phone the rows are cards of their own, so there is no outer card. -->
+		<div
+			v-else-if="metaResource.data"
+			class="sm:overflow-hidden sm:rounded-xl sm:border sm:border-outline-gray-1 sm:bg-surface-base sm:shadow-sm"
+		>
+			<!-- Toolbar: search and quick filters on the left; sort and refresh on the
+      right. On a phone the quick filters fold behind a Filters button. -->
+			<div class="flex flex-wrap items-center gap-2 pb-3 sm:border-b sm:border-outline-gray-1 sm:p-3">
 				<TextInput
 					v-model="searchQuery"
-					class="w-full sm:w-64"
+					class="min-w-0 flex-1 sm:w-64 sm:flex-none"
 					type="text"
 					placeholder="Search by ID"
 					:debounce="300"
@@ -44,10 +50,21 @@
 						<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
 					</template>
 				</TextInput>
+				<Button
+					v-if="quickFilterFields.length"
+					class="sm:!hidden"
+					variant="outline"
+					icon-left="lucide-list-filter"
+					:aria-expanded="filtersOpen"
+					@click="filtersOpen = !filtersOpen"
+				>
+					Filters<template v-if="quickFilterCount"> ({{ quickFilterCount }})</template>
+				</Button>
 				<div
 					v-for="field in quickFilterFields"
 					:key="field.fieldname"
-					class="w-full sm:w-40"
+					class="sm:block sm:w-40"
+					:class="filtersOpen ? 'w-full' : 'hidden'"
 				>
 					<FormControl
 						v-if="field.fieldtype === 'Select' || field.fieldtype === 'Check'"
@@ -68,12 +85,12 @@
 				<!-- Opened from a number card: the card's own filters, until removed. -->
 				<span
 					v-if="presetFilters.length"
-					class="inline-flex h-7 items-center gap-1 rounded bg-surface-gray-2 pl-2.5 pr-1 text-sm text-ink-gray-8"
+					class="inline-flex h-7 items-center gap-1 rounded-3 bg-surface-gray-2 pl-2.5 pr-1 text-sm text-ink-gray-8"
 				>
 					{{ presetLabel }}
 					<button
 						type="button"
-						class="flex size-5 items-center justify-center rounded text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-8"
+						class="flex size-5 items-center justify-center rounded-3 text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-8"
 						:aria-label="`Remove filter ${presetLabel}`"
 						@click="clearPresetFilters"
 					>
@@ -110,13 +127,13 @@
 				</div>
 			</div>
 
-			<ErrorMessage v-if="listError" :message="listError" />
-			<div v-else-if="pageResource.loading && !allRows.length" class="space-y-2">
-				<Skeleton v-for="i in 5" :key="i" class="h-10 rounded" />
+			<ErrorMessage v-if="listError" class="p-4" :message="listError" />
+			<div v-else-if="pageResource.loading && !allRows.length" class="space-y-2 p-3">
+				<Skeleton v-for="i in 5" :key="i" class="h-10 rounded-3" />
 			</div>
 			<div
 				v-else-if="!allRows.length"
-				class="flex flex-col items-center gap-3 rounded-lg border border-dashed border-outline-gray-2 py-16 text-center"
+				class="flex flex-col items-center gap-3 py-16 text-center"
 			>
 				<p class="text-sm text-ink-gray-5">
 					{{ hasActiveFilters ? "No records match your filters." : "No records yet." }}
@@ -130,9 +147,9 @@
 			</div>
 
 			<template v-else>
-				<div class="overflow-x-auto rounded-lg border border-outline-gray-2">
+				<div class="hidden overflow-x-auto sm:block">
 					<table class="w-full text-left text-base">
-						<thead class="bg-surface-gray-2 text-sm text-ink-gray-5">
+						<thead class="bg-brand-tint text-sm text-ink-gray-6">
 							<tr>
 								<th class="w-10 px-3 py-2">
 									<Checkbox
@@ -145,7 +162,7 @@
 								<th
 									v-for="col in tableColumns"
 									:key="col.fieldname"
-									class="whitespace-nowrap px-3 py-2 font-normal"
+									class="whitespace-nowrap px-3 py-2.5 font-medium"
 								>
 									{{ col.label }}
 								</th>
@@ -155,7 +172,7 @@
 							<tr
 								v-for="row in allRows"
 								:key="row.name"
-								class="cursor-pointer border-t border-outline-gray-1 hover:bg-surface-gray-1"
+								class="cursor-pointer border-t border-outline-gray-1 transition-colors hover:bg-brand-tint"
 								@click="goToRow(row.name)"
 							>
 								<td class="px-3 py-2" @click.stop>
@@ -168,24 +185,32 @@
 								<td
 									v-for="col in tableColumns"
 									:key="col.fieldname"
-									class="max-w-[18rem] truncate px-3 py-2"
+									class="max-w-[18rem] truncate px-3 py-2.5"
 									:class="
 										col.fieldname === 'modified'
 											? 'text-ink-gray-5'
 											: 'text-ink-gray-8'
 									"
 									:title="
-										col.fieldname === 'modified' ? row.modified : undefined
+										col.fieldname === 'modified'
+											? row.modified
+											: String(formatValue(row[col.fieldname], col) ?? '')
 									"
 								>
 									<router-link
 										v-if="col.fieldname === 'name'"
 										:to="rowRoute(row.name)"
-										class="hover:underline"
+										class="font-medium text-brand hover:underline"
 										@click.stop
 									>
 										{{ row.name }}
 									</router-link>
+									<!-- A status-like choice as a coloured pill, so rows scan at a glance. -->
+									<Badge
+										v-else-if="col.fieldtype === 'Select' && row[col.fieldname]"
+										:label="String(row[col.fieldname])"
+										:theme="statusTheme(row[col.fieldname])"
+									/>
 									<template v-else>{{
 										formatValue(row[col.fieldname], col)
 									}}</template>
@@ -195,8 +220,59 @@
 					</table>
 				</div>
 
+				<!-- Phone: each record as a card, as in the CHS app: ID and status on
+        top, the record's title, its list fields two by two, and when it last
+        changed. Bulk delete stays on the wider table. -->
+				<ul class="space-y-2 sm:hidden" :class="pageResource.loading && 'opacity-60'">
+					<li v-for="row in allRows" :key="row.name">
+						<router-link
+							:to="rowRoute(row.name)"
+							class="group block overflow-hidden rounded-xl border border-outline-gray-1 bg-surface-base shadow-sm transition-colors duration-150 active:border-brand-line focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+						>
+							<!-- A brand-tinted band with the ID and status, so each card's start is easy to spot. -->
+							<span class="flex items-center gap-2 border-b border-outline-gray-1 bg-brand-tint px-4 py-2 group-active:bg-brand-tint-strong">
+								<span class="min-w-0 truncate font-mono text-xs font-medium text-brand">
+									{{ row.name }}
+								</span>
+								<span class="ml-auto flex flex-shrink-0 items-center gap-1.5">
+									<Badge
+										v-if="statusColumn && row[statusColumn.fieldname]"
+										:label="String(row[statusColumn.fieldname])"
+										:theme="statusTheme(row[statusColumn.fieldname])"
+									/>
+									<span class="lucide-chevron-right size-4 text-brand" aria-hidden="true" />
+								</span>
+							</span>
+							<span class="block px-4 pb-3 pt-2.5">
+							<span
+								v-if="rowTitle(row) !== row.name"
+								class="mb-2 block truncate text-base font-semibold text-ink-gray-9"
+								:title="String(rowTitle(row))"
+							>
+								{{ rowTitle(row) }}
+							</span>
+							<dl v-if="phoneColumns.length" class="grid grid-cols-2 gap-x-3 gap-y-2">
+								<div v-for="col in phoneColumns" :key="col.fieldname" class="min-w-0">
+									<dt class="truncate text-xs text-ink-gray-5">{{ col.label }}</dt>
+									<dd
+										class="truncate text-sm text-ink-gray-8"
+										:title="String(formatValue(row[col.fieldname], col) ?? '')"
+									>
+										{{ formatValue(row[col.fieldname], col) }}
+									</dd>
+								</div>
+							</dl>
+							<span class="mt-2.5 flex items-center gap-1 text-xs text-ink-gray-5">
+								<span class="lucide-clock size-3.5" aria-hidden="true" />
+								Updated {{ formatValue(row.modified, MODIFIED_COLUMN) }}
+							</span>
+							</span>
+						</router-link>
+					</li>
+				</ul>
+
 				<!-- Row count, Load More and the page size. -->
-				<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+				<div class="mt-3 flex flex-wrap items-center justify-between gap-3 sm:mt-0 sm:border-t sm:border-outline-gray-1 sm:px-3 sm:py-2.5">
 					<div class="w-24">
 						<FormControl
 							v-model="pageSize"
@@ -218,7 +294,7 @@
 					</div>
 				</div>
 			</template>
-		</template>
+		</div>
 	</AppLayout>
 </template>
 
@@ -226,6 +302,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+	Badge,
 	Button,
 	Checkbox,
 	ErrorMessage,
@@ -240,6 +317,7 @@ import {
 } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { statusTheme } from "@/utils/statusTheme";
 import { useMeta, useListFields, useFormFields } from "@/data/useMeta";
 import { findModuleByRoute } from "@/data/modules";
 import { findSettingsEntryByRoute } from "@/data/settingsEntries";
@@ -271,7 +349,11 @@ const tableColumns = computed(() => [
 	...columns.value.filter((c) => c.fieldname !== "name" && c.fieldname !== "modified"),
 	MODIFIED_COLUMN,
 ]);
-const fetchFields = computed(() => [...new Set(tableColumns.value.map((c) => c.fieldname))]);
+// The title field too, for the phone cards' heading.
+const titleFieldname = computed(() => metaResource.data?.title_field || null);
+const fetchFields = computed(() => [
+	...new Set([...tableColumns.value.map((c) => c.fieldname), titleFieldname.value].filter(Boolean)),
+]);
 
 // --- Filters ----------------------------------------------------------------
 // Quick filters, as in desk's standard filters: the doctype's in_standard_filter
@@ -312,6 +394,10 @@ function quickFilterOptions(field) {
 }
 
 const quickFilters = reactive({});
+const filtersOpen = ref(false);
+const quickFilterCount = computed(
+	() => quickFilterFields.value.filter((f) => quickFilters[f.fieldname]).length
+);
 const searchQuery = ref("");
 
 // Filters a number card opened the list with (?filters=[[doctype, field, op, value]]).
@@ -494,6 +580,32 @@ watch(
 	() => ensureTitlesForRows(allRows.value, columns.value),
 	{ immediate: true }
 );
+
+// Phone cards: a status-like Select column (else the first Select) is the pill
+// on top, the title field (else the first other column) the heading, and the
+// rest of the list columns go in the two-wide grid.
+const listOnlyColumns = computed(() =>
+	columns.value.filter((c) => c.fieldname !== "name" && c.fieldname !== "modified")
+);
+const statusColumn = computed(() => {
+	const selects = listOnlyColumns.value.filter((c) => c.fieldtype === "Select");
+	return selects.find((c) => /status/i.test(`${c.fieldname} ${c.label}`)) || selects[0] || null;
+});
+const titleColumn = computed(() => {
+	const others = listOnlyColumns.value.filter((c) => c !== statusColumn.value);
+	const own = titleFieldname.value && titleFieldname.value !== "name";
+	return own ? { fieldname: titleFieldname.value, fieldtype: "Data" } : others[0] || null;
+});
+const phoneColumns = computed(() =>
+	listOnlyColumns.value
+		.filter((c) => c !== statusColumn.value && c.fieldname !== titleColumn.value?.fieldname)
+		.slice(0, 6)
+);
+function rowTitle(row) {
+	const col = titleColumn.value;
+	if (!col || row[col.fieldname] == null || row[col.fieldname] === "") return row.name;
+	return formatValue(row[col.fieldname], col);
+}
 
 // --- Selection & bulk delete -----------------------------------------------
 const allSelected = computed(

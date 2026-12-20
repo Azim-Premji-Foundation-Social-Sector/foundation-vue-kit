@@ -96,6 +96,95 @@ class TestApi(IntegrationTestCase):
 		with self.set_user("Guest"):
 			self.assertRaises(frappe.PermissionError, api.get_form_connections, "User", "Administrator")
 
+	def test_connection_records_list_only_records_linked_to_this_one(self):
+		rows = api.get_connection_records("User", "Administrator", "Activity Log", limit=3)
+		self.assertLessEqual(len(rows), 3)
+		for row in rows:
+			self.assertEqual(frappe.db.get_value("Activity Log", row["name"], "user"), "Administrator")
+		self.assertRaises(frappe.ValidationError, api.get_connection_records, "User", "Administrator", "Module Def")
+
+	def test_new_menu_offers_only_forms_the_user_may_create(self):
+		self.make_module(doctypes=[{"item_type": "Link", "doctype_name": "ToDo"}, {"item_type": "Link", "doctype_name": "Role"}])
+		user = frappe.get_doc(
+			{"doctype": "User", "email": "test.newmenu@example.com", "first_name": "Test", "send_welcome_email": 0, "roles": [{"role": "Desk User"}]}
+		).insert(ignore_permissions=True)
+		with self.set_user(user.name):
+			offered = {i["doctype"] for g in api.get_new_doc_options() for i in g["items"]}
+		self.assertIn("ToDo", offered)
+		self.assertNotIn("Role", offered)
+
+	def make_client_script(self, dt, view="Form", enabled=1):
+		return frappe.get_doc(
+			{
+				"doctype": "Client Script",
+				"__newname": f"Test Kit {dt} {view} {enabled}",
+				"dt": dt,
+				"view": view,
+				"enabled": enabled,
+				"script": "// test",
+			}
+		).insert(ignore_permissions=True)
+
+	def test_form_gets_its_enabled_form_scripts_and_its_child_tables(self):
+		form = self.make_client_script("User")
+		child = self.make_client_script("Has Role")
+		list_view = self.make_client_script("User", view="List")
+		disabled = self.make_client_script("User", enabled=0)
+		other = self.make_client_script("ToDo")
+		result = api.get_client_scripts("User")
+		names = {s["name"] for s in result["scripts"]}
+		self.assertTrue({form.name, child.name} <= names)
+		self.assertFalse({list_view.name, disabled.name, other.name} & names)
+		self.assertIn("System Manager", result["roles"])
+
+	def test_guest_cannot_read_client_scripts(self):
+		with self.set_user("Guest"):
+			self.assertRaises(frappe.PermissionError, api.get_client_scripts, "ToDo")
+
+	def test_sidebar_link_filters_are_read_as_list_filters(self):
+		self.assertEqual(api.sidebar_filters('[["ToDo", "status", "=", "Open"]]'), [["ToDo", "status", "=", "Open"]])
+		for bad in (None, "", "[]", "not json", '{"status": "Open"}'):
+			self.assertIsNone(api.sidebar_filters(bad))
+
+	def test_custom_html_block_follows_its_roles(self):
+		block = frappe.get_doc(
+			{"doctype": "Custom HTML Block", "__newname": "Test Kit Block", "html": "<b>Hi</b>"}
+		).insert(ignore_permissions=True)
+		self.assertEqual(api.custom_block_content(block.name)["html"], "<b>Hi</b>")
+		block.append("roles", {"role": "System Manager"})
+		block.save(ignore_permissions=True)
+		user = frappe.get_doc(
+			{"doctype": "User", "email": "test.kitblock@example.com", "first_name": "Test", "send_welcome_email": 0, "roles": [{"role": "Website Manager"}]}
+		).insert(ignore_permissions=True)
+		with self.set_user(user.name):
+			self.assertIsNone(api.custom_block_content(block.name))
+
+	def make_desk_module(self):
+		frappe.get_doc(
+			{"doctype": "Module Def", "module_name": "Test Desk Mod", "app_name": "foundation_vue_kit", "custom": 1}
+		).insert()
+		frappe.get_doc(
+			{"doctype": "Workspace", "label": "Test Desk Page", "title": "Test Desk Page", "public": 1, "module": "Test Desk Mod", "content": "[]"}
+		).insert(ignore_permissions=True)
+		return "Test Desk Mod"
+
+	def test_a_desk_module_shows_without_any_setup(self):
+		name = self.make_desk_module()
+		mod = next((m for m in api.get_app_modules() if m["name"] == name), None)
+		self.assertTrue(mod and mod["desk"])
+		self.assertIn("Test Desk Page", [w["name"] for w in mod["workspaces"]])
+
+	def test_framework_modules_stay_in_desk(self):
+		self.assertNotIn("Email", [m["name"] for m in api.get_app_modules() if m.get("desk")])
+
+	def test_a_setting_renames_or_hides_a_desk_module_without_a_second_tile(self):
+		name = self.make_desk_module()
+		setting = frappe.get_doc({"doctype": "App Module Setting", "module_name": name, "label": "Renamed", "enabled": 1}).insert()
+		self.assertEqual([m["name"] for m in api.get_app_modules() if m["label"] == "Renamed"], [name])
+		setting.enabled = 0
+		setting.save()
+		self.assertNotIn(name, [m["name"] for m in api.get_app_modules()])
+
 	def test_removing_a_card_takes_it_off_the_workspace_but_keeps_the_card(self):
 		workspace = self.make_workspace()
 		module = self.make_module(workspaces=[{"workspace": workspace.name}], doctypes=[{"item_type": "Link", "doctype_name": "ToDo"}])

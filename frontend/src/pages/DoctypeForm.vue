@@ -1,15 +1,22 @@
 <template>
 	<AppLayout>
-		<PageHeader>
+		<PageHeader sticky>
 			<template #title>
 				<div class="flex flex-wrap items-center gap-2">
-					<Button variant="ghost" icon-left="lucide-arrow-left" @click="goBack"
-						>Back</Button
-					>
-					<span class="hidden text-sm text-ink-gray-5 sm:inline">{{ doctype }}</span>
-					<!-- The ID is what links and conversations refer to: click to copy. -->
 					<Button
-						v-if="!isNew && name"
+						variant="ghost"
+						icon="lucide-arrow-left"
+						aria-label="Back to the list"
+						tooltip="Back to the list"
+						@click="goBack"
+					/>
+					<h1 class="min-w-0 truncate text-xl font-semibold text-ink-gray-9">
+						{{ isNew ? `New ${doctype}` : recordTitle }}
+					</h1>
+					<!-- The ID is what links and conversations refer to: click to copy.
+          Not repeated when the record has no title of its own. -->
+					<Button
+						v-if="!isNew && name && recordTitle !== name"
 						variant="subtle"
 						icon-right="lucide-copy"
 						class="font-mono"
@@ -23,22 +30,38 @@
 				</div>
 			</template>
 			<template #actions>
-				<Button
-					v-if="!isNew && !loadError && canDelete"
-					variant="subtle"
-					theme="red"
-					icon-left="lucide-trash-2"
-					@click="confirmDelete"
-				>
-					Delete
+				<!-- Buttons a Desk form script added (frm.add_custom_button). -->
+				<template v-if="!loadError">
+					<template v-for="item in scriptButtons" :key="item.key">
+						<Dropdown v-if="item.options" :options="item.options" align="end">
+							<Button icon-right="lucide-chevron-down">{{ item.label }}</Button>
+						</Dropdown>
+						<Button
+							v-else
+							:variant="item.primary ? 'solid' : 'subtle'"
+							:class="item.primary && 'btn-brand'"
+							@click="item.onClick"
+						>
+							{{ item.label }}
+						</Button>
+					</template>
+				</template>
+				<!-- Delete sits in a menu, as in Desk, so it can't be hit by mistake next to Save. -->
+				<Dropdown v-if="!loadError && moreActions.length" :options="moreActions" align="end">
+					<Button variant="ghost" icon="lucide-ellipsis" aria-label="More actions" tooltip="More actions" />
+				</Dropdown>
+				<!-- For entering many records in a row (visits for one person): saves
+        and opens a blank form, keeping any prefill from the address. -->
+				<Button v-if="isNew && !loadError && canSave" class="hidden sm:inline-flex" :disabled="saving" @click="save(true)">
+					Save &amp; New
 				</Button>
 				<Button
-					v-if="!loadError"
+					v-if="!loadError && canSave"
 					variant="solid"
 					class="btn-brand"
 					icon-left="lucide-save"
 					:loading="saving"
-					@click="save"
+					@click="save()"
 					>Save</Button
 				>
 			</template>
@@ -51,23 +74,52 @@
 			class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2"
 		>
 			<div v-for="i in 6" :key="i" class="space-y-1.5">
-				<Skeleton class="h-3 w-1/3 rounded" />
-				<Skeleton class="h-8 rounded" />
+				<Skeleton class="h-3 w-1/3 rounded-3" />
+				<Skeleton class="h-8 rounded-3" />
 			</div>
 		</div>
 		<ErrorMessage v-else-if="loadError" :message="loadError" />
 
-		<form v-else @submit.prevent="save">
+		<form v-else @submit.prevent="save()">
+			<!-- For System Managers only: what of the Desk form scripts didn't run here. -->
+			<details
+				v-if="scripts.isSystemManager.value && (scripts.problems.errors.length || scripts.problems.unsupported.length)"
+				class="mb-4 rounded-md bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-3"
+			>
+				<summary class="cursor-pointer font-medium">
+					Some of this form's Desk scripts did not run fully here
+				</summary>
+				<ul class="mt-2 list-disc space-y-0.5 pl-5">
+					<li v-for="e in scripts.problems.errors" :key="e">{{ e }}</li>
+					<li v-for="u in scripts.problems.unsupported" :key="u">Not available here: {{ u }}</li>
+				</ul>
+			</details>
+			<p
+				v-for="intro in scripts.intros.value"
+				:key="intro.key"
+				class="mb-4 whitespace-pre-line rounded-md px-3 py-2 text-sm"
+				:class="INTRO_CLASSES[intro.color]"
+			>
+				{{ intro.text }}
+			</p>
+
 			<!-- "Prompt"-named doctypes have no field behind their name: ask for it here,
       as desk's "Set Name" step does. -->
 			<div v-if="isNew && isPromptNamed" class="mb-6 sm:w-1/2">
 				<FormControl v-model="newDocName" type="text" label="Name" required />
 			</div>
 
-			<!-- A tab switcher when the doctype has more than one tab, or the record
-      has Connections (which get a tab of their own, as in Desk). -->
+			<FormConnections
+				v-if="connectionGroups.length"
+				:doctype="doctype"
+				:name="name"
+				:groups="connectionGroups"
+				class="mb-6"
+			/>
+
+			<!-- A tab switcher when the doctype has more than one tab. -->
 			<div
-				v-if="tabs.length > 1 || connectionGroups.length"
+				v-if="tabs.length > 1"
 				class="mb-4 flex gap-1 overflow-x-auto border-b border-outline-gray-1"
 			>
 				<button
@@ -77,7 +129,7 @@
 					type="button"
 					class="whitespace-nowrap border-b-2 px-3 py-2 text-base font-medium"
 					:class="
-						idx === activeTabIdx && !connectionsOpen
+						idx === activeTabIdx
 							? 'border-brand text-ink-gray-9'
 							: 'border-transparent text-ink-gray-5 hover:text-ink-gray-7'
 					"
@@ -85,26 +137,11 @@
 				>
 					{{ tab.label || "Details" }}
 				</button>
-				<button
-					v-if="connectionGroups.length"
-					type="button"
-					class="whitespace-nowrap border-b-2 px-3 py-2 text-base font-medium"
-					:class="
-						connectionsOpen
-							? 'border-brand text-ink-gray-9'
-							: 'border-transparent text-ink-gray-5 hover:text-ink-gray-7'
-					"
-					@click="connectionsOpen = true"
-				>
-					Connections
-				</button>
 			</div>
-
-			<FormConnections v-if="connectionsOpen" :name="name" :groups="connectionGroups" class="mb-6" />
 
 			<!-- A child table renders where it was declared: after the section it follows. -->
 			<template
-				v-for="(segment, si) in connectionsOpen ? [] : tabSegments(tabs[activeTabIdx])"
+				v-for="(segment, si) in tabSegments(tabs[activeTabIdx])"
 				:key="`${activeTabIdx}-${si}`"
 			>
 				<FormTabSections
@@ -115,12 +152,14 @@
 					:is-new="isNew"
 					:values="values"
 				/>
-				<div v-if="segment.tables.length" class="my-6 space-y-6">
+				<div v-if="segment.tables.length" class="my-4 space-y-4">
 					<template v-for="field in segment.tables" :key="field.fieldname">
 						<ChildTable
 							v-if="evaluateDependsOn(field.depends_on, values)"
 							v-model="values[field.fieldname]"
+							class="rounded-xl border border-outline-gray-1 bg-surface-base p-4 shadow-sm sm:p-5"
 							:field="field"
+							:field-overrides="scripts.childOverrides[field.fieldname]"
 							:parent-doctype="doctype"
 							:parent-name="isNew ? null : name"
 							:parent-values="values"
@@ -148,6 +187,15 @@
 				</ul>
 			</div>
 			<ErrorMessage v-else class="mt-4" :message="saveError" />
+
+			<!-- Who made the record and who saved it last, as Desk's form footer shows. -->
+			<p v-if="!isNew && values.creation" class="mt-8 border-t border-outline-gray-1 pt-4 text-sm text-ink-gray-5">
+				Created by {{ userName(values.owner) }}, {{ timeAgo(values.creation) }}.
+				<template v-if="values.modified && values.modified !== values.creation">
+					Last saved by {{ userName(values.modified_by) }}, {{ timeAgo(values.modified) }}.
+				</template>
+			</p>
+
 		</form>
 	</AppLayout>
 </template>
@@ -164,10 +212,11 @@ import {
 	watchEffect,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { onKeyStroke } from "@vueuse/core";
+import { breakpointsTailwind, onKeyStroke, useBreakpoints } from "@vueuse/core";
 import {
 	Badge,
 	Button,
+	Dropdown,
 	ErrorMessage,
 	FormControl,
 	Skeleton,
@@ -183,8 +232,10 @@ import ChildTable from "@/components/ChildTable.vue";
 import FormConnections from "@/components/FormConnections.vue";
 import FormTabSections from "@/components/FormTabSections.vue";
 import { useMeta, useFormFields, useFormTabs, useTableFields } from "@/data/useMeta";
+import { useClientScripts } from "@/data/clientScripts";
 import { linkTitle, ensureTitlesForRows } from "@/data/linkTitles";
 import { setPageTitle } from "@/data/pageTitle";
+import { session } from "@/data/session";
 import { childTableErrors } from "@/utils/childRows";
 import { defaultValues } from "@/utils/defaults";
 import { evaluateDependsOn } from "@/utils/dependsOn";
@@ -201,10 +252,6 @@ const route = useRoute();
 const router = useRouter();
 
 const metaResource = useMeta(doctype);
-const fields = useFormFields(metaResource);
-const tabs = useFormTabs(metaResource);
-const tableFields = useTableFields(metaResource);
-
 const existingDoc = isNew ? null : useDoc({ doctype, name });
 const loadError = computed(() => metaResource.error || existingDoc?.error || null);
 
@@ -213,6 +260,56 @@ const loadError = computed(() => metaResource.error || existingDoc?.error || nul
 // the fields below.
 const values = reactive({});
 const loaded = ref(false);
+
+// The Desk Client Scripts of this doctype. The form is laid out from
+// scripts.meta: the doctype's meta with what the scripts changed (hidden,
+// required, read-only, labels, link queries).
+const scripts = useClientScripts({
+	doctype,
+	isNew,
+	name,
+	values,
+	metaResource,
+	router,
+	actions: {
+		save: () => save(),
+		reload: () => existingDoc?.reload(),
+		isDirty: () => isDirty.value,
+		payload: () => ({ ...payload(), doctype }),
+		applyDoc,
+	},
+});
+const fields = useFormFields(scripts.meta);
+const tabs = useFormTabs(scripts.meta);
+const tableFields = useTableFields(scripts.meta);
+const canSave = computed(() => !scripts.saveDisabled.value);
+
+const INTRO_CLASSES = {
+	gray: "bg-surface-gray-2 text-ink-gray-7",
+	blue: "bg-surface-blue-1 text-ink-blue-3",
+	green: "bg-surface-green-1 text-ink-green-3",
+	amber: "bg-surface-amber-1 text-ink-amber-3",
+	red: "bg-surface-red-1 text-ink-red-4",
+};
+
+// Ungrouped script buttons stand alone; a group becomes one dropdown.
+const scriptButtons = computed(() => {
+	const items = [];
+	const groups = new Map();
+	for (const b of scripts.buttons.value) {
+		if (!b.group) {
+			items.push({ ...b, key: `b:${b.label}` });
+			continue;
+		}
+		if (!groups.has(b.group)) {
+			const group = { key: `g:${b.group}`, label: b.group, options: [] };
+			groups.set(b.group, group);
+			items.push(group);
+		}
+		groups.get(b.group).options.push({ label: b.label, onClick: b.onClick });
+	}
+	return items;
+});
 
 function goBack() {
 	router.push({ name: "DoctypeList", params: { doctypeRoute: route.params.doctypeRoute } });
@@ -280,6 +377,33 @@ const recordTitle = computed(() => {
 });
 watchEffect(() => setPageTitle(isNew ? `New ${doctype}` : recordTitle.value));
 
+// --- Footer -------------------------------------------------------------------
+watch(
+	() => [values.owner, values.modified_by],
+	(users) =>
+		ensureTitlesForRows(
+			users.filter(Boolean).map((u) => ({ u })),
+			[{ fieldname: "u", fieldtype: "Link", options: "User" }]
+		)
+);
+function userName(user) {
+	if (!user) return "someone";
+	if (user === session.user) return "you";
+	return linkTitle("User", user) || user;
+}
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+function timeAgo(value) {
+	const date = new Date(String(value).replace(" ", "T"));
+	if (Number.isNaN(date.getTime())) return "";
+	const minutes = Math.round((date - Date.now()) / 60000);
+	if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
+	const hours = Math.round(minutes / 60);
+	if (Math.abs(hours) < 24) return relative.format(hours, "hour");
+	const days = Math.round(hours / 24);
+	if (Math.abs(days) < 30) return relative.format(days, "day");
+	return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(date);
+}
+
 // --- Loading ------------------------------------------------------------------
 // Child rows are copied, not shared: editing a row must not mutate the loaded
 // doc itself (which would re-fire this watcher and reload over unsaved edits).
@@ -289,6 +413,18 @@ function loadValues(doc) {
 		values[key] = Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : value;
 	}
 	syncLinkSnapshot();
+	scripts.resetBaseline();
+}
+
+// A document method run from a script (frm.call) can hand back the changed
+// document: its values go into the form, as Desk syncs them.
+function applyDoc(doc) {
+	for (const [key, value] of Object.entries(doc)) {
+		if (key.startsWith("__")) continue;
+		values[key] = Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : value;
+	}
+	syncLinkSnapshot();
+	scripts.resetBaseline();
 }
 
 if (existingDoc) {
@@ -298,7 +434,10 @@ if (existingDoc) {
 			if (!doc) return;
 			loadValues(doc);
 			loaded.value = true;
-			nextTick(markClean);
+			nextTick(() => {
+				markClean();
+				scripts.afterLoad();
+			});
 		},
 		{ immediate: true, deep: true }
 	);
@@ -316,7 +455,10 @@ if (existingDoc) {
 			for (const table of tableFields.value) start[table.fieldname] = [];
 			loadValues(start);
 			loaded.value = true;
-			nextTick(markClean);
+			nextTick(() => {
+				markClean();
+				scripts.afterLoad();
+			});
 		},
 		{ immediate: true }
 	);
@@ -361,12 +503,22 @@ const connectionsResource = isNew
 			params: { doctype, name },
 	  });
 const connectionGroups = computed(() => connectionsResource?.data?.groups || []);
-const connectionsOpen = ref(false);
 
 function openTab(idx) {
 	activeTabIdx.value = idx;
-	connectionsOpen.value = false;
 }
+
+// On a phone Save & New has no room beside Save in the header, so it goes in the menu.
+const isPhone = useBreakpoints(breakpointsTailwind).smaller("sm");
+const moreActions = computed(() => [
+	...(isNew && isPhone.value && canSave.value
+		? [{ label: "Save & New", icon: "lucide-copy-plus", onClick: () => save(true) }]
+		: []),
+	...scripts.menuItems.value.map((m) => ({ label: m.label, onClick: m.onClick })),
+	...(!isNew && canDelete.value
+		? [{ label: "Delete", icon: "lucide-trash-2", theme: "red", onClick: () => confirmDelete() }]
+		: []),
+]);
 
 function confirmDelete() {
 	dialog.danger({
@@ -393,10 +545,33 @@ async function copyRecordId() {
 // Shown, mandatory (`reqd`, or `mandatory_depends_on` holding) and empty -
 // checked here so every missing field is listed at once rather than the server
 // rejecting them one by one. A Check is never "empty" (0 is an answer).
+// Where each field is laid out, so a field in a hidden tab or section (by its
+// depends_on, or hidden by a form script) isn't asked for.
+const fieldPlaces = computed(() => {
+	const places = new Map();
+	for (const tab of tabs.value) {
+		for (const section of tab.sections) {
+			for (const column of section.columns) {
+				for (const f of column) places.set(f.fieldname, { tab, section });
+			}
+		}
+	}
+	return places;
+});
+function isFieldShown(field) {
+	const place = fieldPlaces.value.get(field.fieldname);
+	return (
+		!!place &&
+		evaluateDependsOn(place.tab.dependsOn, values) &&
+		evaluateDependsOn(place.section.dependsOn, values) &&
+		evaluateDependsOn(field.depends_on, values)
+	);
+}
+
 function missingRequiredFields() {
 	return fields.value.filter((field) => {
 		if (field.fieldtype === "Check") return false;
-		if (!evaluateDependsOn(field.depends_on, values)) return false;
+		if (!isFieldShown(field)) return false;
 		const required =
 			!!field.reqd ||
 			(!!field.mandatory_depends_on &&
@@ -418,7 +593,6 @@ function goToField(fieldname) {
 		tab.sections.some((s) => s.columns.some((c) => c.some((f) => f.fieldname === fieldname)))
 	);
 	if (idx >= 0) openTab(idx);
-	else connectionsOpen.value = false;
 	nextTick(() => {
 		const el = document.querySelector(`[data-fieldname="${fieldname}"]`);
 		if (!el) return;
@@ -435,10 +609,7 @@ async function validationErrors() {
 	const errors = [];
 	for (const field of fields.value) {
 		const validator = getValidatorForField(field);
-		const error =
-			validator && evaluateDependsOn(field.depends_on, values)
-				? validator(values[field.fieldname])
-				: "";
+		const error = validator && isFieldShown(field) ? validator(values[field.fieldname]) : "";
 		if (error) errors.push(`${field.label}: ${error}`);
 	}
 	for (const table of tableFields.value) {
@@ -532,53 +703,79 @@ const saveError = ref(null);
 // The values to send: child rows lose the grid's temporary row keys.
 function payload() {
 	const doc = JSON.parse(JSON.stringify(values));
-	for (const table of tableFields.value) {
-		for (const row of doc[table.fieldname] || []) delete row.__key;
+	// Every table, hidden ones included: their rows go to the server too.
+	const allTables = (metaResource.data?.fields || []).filter((f) => f.fieldtype === "Table");
+	for (const table of allTables) {
+		for (const row of doc[table.fieldname] || []) {
+			// A new row's name is only its grid key, given for form scripts.
+			if (row.name === row.__key && String(row.name).startsWith("new-")) delete row.name;
+			delete row.__key;
+		}
 	}
 	return doc;
 }
 
-async function save() {
-	if (saving.value) return;
+// Resolves true once saved (frm.save() in a form script waits on it).
+async function save(andNew = false) {
+	if (saving.value || !canSave.value) return false;
 	saveError.value = null;
 	if (isNew && isPromptNamed.value && !newDocName.value.trim()) {
 		saveError.value = "Name is required.";
-		return;
-	}
-	const errors = await validationErrors();
-	if (errors.length) {
-		saveError.value = errors.join("\n");
-		errors.slice(0, 5).forEach((message) => toast.error(message));
-		return;
+		return false;
 	}
 	saving.value = true;
 	try {
+		// Form scripts first, as in Desk: their validate may fill in fields the
+		// required check below would otherwise stop at.
+		if (!(await scripts.beforeSave())) return false;
+		const errors = await validationErrors();
+		if (errors.length) {
+			saveError.value = errors.join("\n");
+			errors.slice(0, 5).forEach((message) => toast.error(message));
+			return false;
+		}
 		if (isNew) {
 			const doc = { ...payload(), doctype };
 			if (isPromptNamed.value) doc.name = newDocName.value.trim();
 			const created = await call("frappe.client.insert", { doc });
 			showMissing.value = false;
+			// The saved record, so after_save scripts see its name.
+			loadValues(created);
 			markClean();
-			toast.success("Created");
-			router.replace({
-				name: "DoctypeForm",
-				params: { doctypeRoute: route.params.doctypeRoute, name: created.name },
-			});
+			await scripts.afterSave();
+			if (andNew) {
+				toast.success(`Created ${created.name}`);
+				// A changed query gives a new address, so the form remounts blank.
+				router.replace({
+					name: "DoctypeNew",
+					params: { doctypeRoute: route.params.doctypeRoute },
+					query: { ...route.query, _: Date.now() },
+				});
+			} else {
+				toast.success("Created");
+				router.replace({
+					name: "DoctypeForm",
+					params: { doctypeRoute: route.params.doctypeRoute, name: created.name },
+				});
+			}
 		} else {
 			// frappe.client.save (not the v2 PUT) so messages from Server Scripts
 			// and controllers (frappe.msgprint) reach the message handler, and the
 			// `modified` check refuses a save over someone else's newer edit.
 			await call("frappe.client.save", { doc: { ...payload(), doctype } });
+			await scripts.afterSave();
 			await existingDoc.reload();
 			showMissing.value = false;
 			toast.success("Saved");
 		}
+		return true;
 	} catch (e) {
 		saveError.value = e;
 		goToFieldInError(e);
 		toast.error(
 			String(e?.messages?.[0] || e?.message || "Could not save").replace(/<[^>]+>/g, "")
 		);
+		return false;
 	} finally {
 		saving.value = false;
 	}

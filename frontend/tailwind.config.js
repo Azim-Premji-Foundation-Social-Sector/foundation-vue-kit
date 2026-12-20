@@ -7,6 +7,16 @@ export default {
 	content: [...content, "./index.html", "./src/**/*.{vue,js,ts,jsx,tsx}"],
 	theme: {
 		extend: {
+			// frappe-ui 1.2 names its corner sizes 1-9 (rounded-4 = 8px) and has no
+			// sm/md/lg/xl/2xl, so those did nothing and every card had square corners.
+			// Mapped onto the same scale; frappe-ui's own components don't use them.
+			borderRadius: {
+				sm: "var(--radius-1)",
+				md: "var(--radius-3)",
+				lg: "var(--radius-4)",
+				xl: "var(--radius-6)",
+				"2xl": "var(--radius-7)",
+			},
 			// The site's brand colour, from App Setting (see style.css).
 			colors: {
 				brand: {
@@ -14,7 +24,11 @@ export default {
 					hover: "var(--brand-hover)",
 					soft: "var(--brand-soft)",
 					"soft-text": "var(--brand-soft-text)",
+					tint: "var(--brand-tint)",
+					"tint-strong": "var(--brand-tint-strong)",
+					line: "var(--brand-line)",
 				},
+				page: "var(--page-bg)",
 			},
 		},
 	},

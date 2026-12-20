@@ -1,6 +1,12 @@
 <template>
-	<div class="space-y-6">
-		<div v-for="section in sections" v-show="isSectionVisible(section)" :key="section.id">
+	<div class="space-y-4">
+		<!-- Each section is a white card on the page, so a long form reads in parts. -->
+		<div
+			v-for="section in sections"
+			v-show="isSectionVisible(section)"
+			:key="section.id"
+			class="rounded-xl border border-outline-gray-1 bg-surface-base p-4 shadow-sm sm:p-5"
+		>
 			<h3
 				v-if="section.label"
 				class="text-base font-medium text-ink-gray-8"

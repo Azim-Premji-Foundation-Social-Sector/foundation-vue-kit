@@ -188,7 +188,7 @@
 								class="h-4 w-4 shrink-0 text-ink-gray-9"
 							/>
 						</div>
-						<div class="mt-2 h-16 overflow-hidden rounded" :class="style.preview" />
+						<div class="mt-2 h-16 overflow-hidden rounded-3" :class="style.preview" />
 					</button>
 				</div>
 			</section>

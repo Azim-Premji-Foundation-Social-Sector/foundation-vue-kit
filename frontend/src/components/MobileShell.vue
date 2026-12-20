@@ -27,6 +27,7 @@
 				{{ canGoBack ? pageTitle : appName }}
 			</h1>
 			<AwesomeBar />
+			<NewDocMenu />
 			<Button
 				variant="ghost"
 				:icon="currentTheme === 'dark' ? 'lucide-moon' : 'lucide-sun'"
@@ -36,7 +37,7 @@
 			<ProfileMenu />
 		</div>
 
-		<main class="flex-1 overflow-y-auto px-5 py-4">
+		<main class="flex-1 overflow-y-auto bg-page px-4 py-4">
 			<slot />
 		</main>
 
@@ -61,6 +62,7 @@ import { useRoute, useRouter } from "vue-router";
 import { Button } from "frappe-ui";
 import AppSidebar from "@/components/AppSidebar.vue";
 import AwesomeBar from "@/components/AwesomeBar.vue";
+import NewDocMenu from "@/components/NewDocMenu.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
 import { appLogo, appName } from "@/data/branding";
 import { showMobileMenu } from "@/data/mobileMenu";

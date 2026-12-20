@@ -6,7 +6,7 @@
 				v-for="star in stars"
 				:key="star"
 				type="button"
-				class="rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 disabled:cursor-default"
+				class="rounded-3 p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 disabled:cursor-default"
 				:class="star <= selected ? 'text-amber-500' : 'text-ink-gray-3 hover:text-ink-gray-5'"
 				:disabled="disabled"
 				:aria-label="`${star} of ${stars}`"

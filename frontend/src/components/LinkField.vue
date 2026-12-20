@@ -86,6 +86,7 @@ import DynamicField from "@/components/DynamicField.vue";
 import { ensureTitlesForRows, linkTitle } from "@/data/linkTitles";
 import { findModuleByDoctype } from "@/data/modules";
 import { isDisplayField } from "@/data/useMeta";
+import { mergeFilters, normalizeQuery } from "@/utils/frappeShim";
 
 const props = defineProps({
 	field: { type: Object, required: true },
@@ -97,6 +98,9 @@ const props = defineProps({
 	// The doctype this field sits on: search_link uses it with the fieldname to
 	// apply the field's link_filters and any custom search query.
 	referenceDoctype: { type: String, default: null },
+	// From a Desk form script's set_query: returns a method path or
+	// {query, filters} for the search.
+	getQuery: { type: Function, default: null },
 });
 const emit = defineEmits(["update:modelValue"]);
 
@@ -132,10 +136,18 @@ async function search() {
 	const id = ++requestId;
 	searching.value = true;
 	try {
+		let custom = {};
+		try {
+			custom = normalizeQuery(props.getQuery?.());
+		} catch (e) {
+			console.error("[client script] link query", e);
+		}
 		const rows = await call("frappe.desk.search.search_link", {
 			doctype: props.field.options,
 			txt: query.value,
-			filters: props.filters,
+			query: custom.query,
+			searchfield: custom.searchfield || undefined,
+			filters: mergeFilters(props.filters, custom.filters, props.field.options),
 			page_length: 20,
 			reference_doctype: props.referenceDoctype || undefined,
 			link_fieldname: props.field.fieldname,

@@ -11,7 +11,7 @@ import { ensureLucideSpriteLoaded, hasLucideSymbol } from "@/data/lucideSprite";
 
 // Renders a Lucide icon by name (e.g. "house", or "lucide-house") from the
 // runtime-loaded sprite - see data/lucideSprite.js. An unknown name (often a
-// Desk icon name Lucide doesn't have) renders `fallback`, else a plain circle.
+// Desk icon name Lucide doesn't have) renders `fallback`, else a dashboard icon.
 const props = defineProps({
 	name: { type: String, required: true },
 	fallback: { type: String, default: "circle" },
@@ -27,7 +27,7 @@ const resolvedName = computed(() => {
 	const name = (props.name || "").replace(/^lucide-/, "");
 	if (!ready.value || hasLucideSymbol(name)) return name;
 	const fallback = (props.fallback || "").replace(/^lucide-/, "");
-	return hasLucideSymbol(fallback) ? fallback : "circle";
+	return hasLucideSymbol(fallback) ? fallback : "layout-dashboard";
 });
 </script>
 

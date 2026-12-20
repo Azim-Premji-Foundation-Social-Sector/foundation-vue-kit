@@ -20,7 +20,7 @@
 					v-model="query"
 					type="text"
 					placeholder="Search or type a command"
-					class="h-9 w-full rounded border border-outline-gray-2 bg-surface-gray-1 pl-8 pr-3 text-base text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-3 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
+					class="h-9 w-full rounded-3 border border-outline-gray-2 bg-surface-gray-1 pl-8 pr-3 text-base text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-3 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
 					@keydown.esc="open = false"
 					@keydown.up.prevent="moveHighlight(-1)"
 					@keydown.down.prevent="moveHighlight(1)"
@@ -111,7 +111,7 @@ const inputRef = ref(null);
 const open = searchOpen;
 const query = searchQuery;
 const kbdClass =
-	"flex h-5 min-w-5 items-center justify-center rounded border border-outline-gray-2 bg-surface-gray-1 px-1";
+	"flex h-5 min-w-5 items-center justify-center rounded-3 border border-outline-gray-2 bg-surface-gray-1 px-1";
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const shortcutLabel = isMac ? "⌘K" : "Ctrl+K";

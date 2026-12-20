@@ -1,6 +1,12 @@
 <template>
+	<!-- sticky: on a phone the header (and its Save) stays at the top while the
+  page scrolls; from sm up it scrolls as usual. -->
 	<div
 		class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-1 pb-4"
+		:class="
+			sticky &&
+			'sticky top-0 z-20 -mx-4 -mt-4 bg-page px-4 pb-3 pt-3 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pb-4 sm:pt-0'
+		"
 	>
 		<div class="min-w-0">
 			<slot name="title" />
@@ -15,5 +21,6 @@
 <script setup>
 defineProps({
 	description: { type: String, default: "" },
+	sticky: { type: Boolean, default: false },
 });
 </script>

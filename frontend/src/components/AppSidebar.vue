@@ -31,9 +31,48 @@
 				:label="mod.label"
 				class="mt-2"
 			>
+				<!-- A module from Desk: Desk's own sidebar, groups and order included. -->
+				<template v-if="mod.desk">
+					<template v-for="node in deskTree(mod)" :key="node.key">
+						<div v-if="node.kind === 'spacer'" class="h-2" />
+						<SidebarSection
+							v-else-if="node.kind === 'group'"
+							:label="node.label"
+							:collapsible="node.collapsible && !collapsed"
+							:collapsed="node.collapsible && !collapsed && isClosed(node)"
+							class="mt-1"
+							@update:collapsed="(value) => (closedGroups[node.key] = value)"
+						>
+							<!-- A thin guide line ties a group's rows to its heading. -->
+							<div
+								v-for="row in node.rows"
+								:key="row.key"
+								:class="collapsed ? '' : 'ml-2 border-l border-outline-gray-2 pl-1.5'"
+							>
+								<SidebarItem
+									:label="row.label"
+									:icon="rowIcon(row)"
+									:route="row.route"
+									:href="row.href"
+									:target="row.href ? '_blank' : undefined"
+									:active="row.active"
+								/>
+							</div>
+						</SidebarSection>
+						<SidebarItem
+							v-else
+							:label="node.label"
+							:icon="rowIcon(node)"
+							:route="node.route"
+							:href="node.href"
+							:target="node.href ? '_blank' : undefined"
+							:active="node.active"
+						/>
+					</template>
+				</template>
 				<!-- One page per Desk workspace the module lists, above its DocTypes. -->
 				<SidebarItem
-					v-for="(ws, index) in mod.workspaces || []"
+					v-for="(ws, index) in mod.desk ? [] : mod.workspaces || []"
 					:key="ws.name"
 					:label="ws.label"
 					:icon="moduleIcon(ws.icon, mod.icon)"
@@ -44,7 +83,7 @@
 						(route.params.workspaceName ? route.params.workspaceName === ws.name : index === 0)
 					"
 				/>
-				<template v-for="row in moduleRows(mod)" :key="row.key">
+				<template v-for="row in mod.desk ? [] : moduleRows(mod)" :key="row.key">
 					<div v-if="row.spacer" class="h-2" />
 					<SidebarLabel v-else-if="row.heading">{{ row.label }}</SidebarLabel>
 					<div
@@ -68,7 +107,7 @@
 
 		<div v-if="!embedded" class="flex flex-col gap-1 px-2 pb-2">
 			<div
-				class="flex items-center gap-2 rounded px-1 py-1.5"
+				class="flex items-center gap-2 rounded-3 px-1 py-1.5"
 				:class="{ 'justify-center': collapsed }"
 			>
 				<Avatar
@@ -89,7 +128,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
 	Avatar,
@@ -122,6 +161,91 @@ const shownModules = computed(() => {
 	if (activeModule.value) return [activeModule.value];
 	return props.embedded ? modulesResource.data || [] : [];
 });
+
+// Open/closed per Desk group, as the user left it; a group Desk keeps closed starts closed.
+const closedGroups = reactive({});
+function isClosed(node) {
+	return closedGroups[node.key] ?? node.keepClosed;
+}
+
+// Rows show an icon only when Desk gives them one (workspaces always have one).
+// Repeating the module's icon on every row only adds noise. A collapsed
+// sidebar is icons only, so there every row gets one.
+function rowIcon(row) {
+	if (row.icon) return row.icon;
+	return collapsed.value ? row.fallbackIcon : undefined;
+}
+
+function deskRow(mod, item, index) {
+	const key = `${mod.name}-${index}`;
+	const own = item.type === "Link" ? item.own_icon : item.icon;
+	const icon = own ? moduleIcon(own, mod.icon) : null;
+	const fallbackIcon = moduleIcon(item.icon, mod.icon);
+	if (item.type === "Workspace") {
+		const first = mod.workspaces?.[0]?.name;
+		return {
+			key,
+			label: item.label,
+			icon,
+			fallbackIcon,
+			route: { name: "ModulePage", params: { moduleName: mod.name, workspaceName: item.workspace } },
+			active:
+				route.name === "ModulePage" &&
+				route.params.moduleName === mod.name &&
+				(route.params.workspaceName || first) === item.workspace,
+		};
+	}
+	if (item.type === "External") {
+		return { key, label: item.label, icon, fallbackIcon, href: item.href, active: false };
+	}
+	// A filtered sidebar link opens its list with those filters, the way a
+	// number card does; it is the active row only while they are applied.
+	const filters = item.filters?.length ? JSON.stringify(item.filters) : null;
+	return {
+		key,
+		label: item.label || item.doctype_name,
+		icon,
+		fallbackIcon,
+		route: {
+			name: "DoctypeList",
+			params: { doctypeRoute: item.route },
+			query: filters ? { filters, filter_label: item.label } : {},
+		},
+		active:
+			route.params.doctypeRoute === item.route &&
+			(route.name === "DoctypeList" ? (route.query.filters || null) === filters : !filters),
+	};
+}
+
+// Desk's rows as nodes: a collapsible group takes the indented (child) rows
+// after it; a plain heading takes every row until the next heading.
+function deskTree(mod) {
+	const nodes = [];
+	let group = null;
+	(mod.items || []).forEach((item, index) => {
+		const key = `${mod.name}-${index}`;
+		if (item.type === "Section Break") {
+			group = {
+				kind: "group",
+				key,
+				label: item.label,
+				collapsible: item.collapsible,
+				keepClosed: item.keep_closed,
+				rows: [],
+			};
+			nodes.push(group);
+		} else if (item.type === "Spacer") {
+			group = null;
+			nodes.push({ kind: "spacer", key });
+		} else if (group && (item.child || !group.collapsible)) {
+			group.rows.push(deskRow(mod, item, index));
+		} else {
+			group = null;
+			nodes.push({ kind: "row", ...deskRow(mod, item, index) });
+		}
+	});
+	return nodes.filter((node) => node.kind !== "group" || node.rows.length);
+}
 
 function moduleRows(mod) {
 	return (mod.items || []).map((item, index) => {

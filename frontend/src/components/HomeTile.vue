@@ -1,5 +1,5 @@
 <template>
-	<!-- One Home tile: a tinted rounded icon over its label. A link when it has `to`, else a button. -->
+	<!-- One Home tile: a tinted rounded-3 icon over its label. A link when it has `to`, else a button. -->
 	<component
 		:is="to ? 'router-link' : 'button'"
 		v-bind="to ? { to } : { type: 'button' }"

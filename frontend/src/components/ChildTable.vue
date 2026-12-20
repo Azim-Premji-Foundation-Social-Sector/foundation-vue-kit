@@ -11,7 +11,7 @@
 			</div>
 			<div v-if="canEdit" class="flex flex-shrink-0 items-center gap-2">
 				<Button
-					v-if="selectedKeys.length"
+					v-if="selectedKeys.length && canDeleteRows"
 					variant="subtle"
 					theme="red"
 					icon-left="lucide-trash-2"
@@ -19,7 +19,7 @@
 				>
 					Delete {{ selectedKeys.length }}
 				</Button>
-				<Button variant="subtle" icon-left="lucide-plus" @click="addRow">Add Row</Button>
+				<Button v-if="canAdd" variant="subtle" icon-left="lucide-plus" @click="addRow">Add Row</Button>
 			</div>
 		</div>
 
@@ -27,7 +27,7 @@
     desk); every field is edited in the row dialog. -->
 		<div class="overflow-x-auto rounded-lg border border-outline-gray-2">
 			<table class="w-full text-left text-base">
-				<thead class="bg-surface-gray-2 text-sm text-ink-gray-5">
+				<thead class="bg-brand-tint text-sm text-ink-gray-6">
 					<tr>
 						<th v-if="canEdit" class="w-10 px-3 py-2">
 							<Checkbox
@@ -53,7 +53,7 @@
 					<tr
 						v-for="(row, idx) in rows"
 						:key="row.__key"
-						class="cursor-pointer border-t border-outline-gray-1 hover:bg-surface-gray-1"
+						class="cursor-pointer border-t border-outline-gray-1 transition-colors hover:bg-brand-tint"
 						@click="openRow(idx)"
 					>
 						<td v-if="canEdit" class="px-3 py-2" @click.stop>
@@ -72,7 +72,7 @@
 							{{ formatValue(row[col.fieldname], col) }}
 						</td>
 						<td class="px-3 py-1 text-right" @click.stop>
-							<Dropdown v-if="canEdit" :options="rowActions(idx)" align="end">
+							<Dropdown v-if="canAdd || canDeleteRows" :options="rowActions(idx)" align="end">
 								<Button
 									variant="ghost"
 									icon="lucide-ellipsis"
@@ -131,6 +131,7 @@ import { computed, ref, watch } from "vue";
 import { Button, Checkbox, Dialog, Dropdown, dialog } from "frappe-ui";
 import DynamicField from "@/components/DynamicField.vue";
 import { useMeta, useFormFields } from "@/data/useMeta";
+import { withOverrides } from "@/data/clientScripts";
 import { linkTitle, isTitledLink, ensureTitlesForRows } from "@/data/linkTitles";
 import { defaultValues } from "@/utils/defaults";
 
@@ -143,12 +144,17 @@ const props = defineProps({
 	parentName: { type: String, default: null },
 	// The parent form's values (`parent` in a row field's depends_on).
 	parentValues: { type: Object, default: () => ({}) },
+	// Row field properties a Desk form script changed ({fieldname: {prop: value}}).
+	fieldOverrides: { type: Object, default: () => ({}) },
 });
 const emit = defineEmits(["update:modelValue"]);
 
 const childMetaResource = useMeta(props.field.options);
-const columns = useFormFields(childMetaResource);
+const columns = useFormFields(withOverrides(childMetaResource, () => props.fieldOverrides));
 const canEdit = computed(() => !props.field.read_only);
+// A form script can lock the rows (grid.cannot_add_rows / cannot_delete_rows).
+const canAdd = computed(() => canEdit.value && !props.field.cannot_add_rows);
+const canDeleteRows = computed(() => canEdit.value && !props.field.cannot_delete_rows);
 
 // The grid only needs enough to recognize a row: in_list_view fields, else the
 // first few fields (desk's grid does the same).
@@ -228,7 +234,7 @@ function cloneRowValues(source) {
 }
 
 function rowActions(idx) {
-	return [
+	const groups = [
 		{
 			group: "Row",
 			hideLabel: true,
@@ -263,6 +269,9 @@ function rowActions(idx) {
 			],
 		},
 	];
+	if (!canAdd.value) groups.shift();
+	if (!canDeleteRows.value) groups.pop();
+	return groups;
 }
 
 // --- Selection & removal ----------------------------------------------------

@@ -15,7 +15,7 @@
 			<router-link
 				v-if="crumb.to && index < crumbs.length - 1"
 				:to="crumb.to"
-				class="inline-flex min-w-0 flex-shrink-0 items-center rounded px-0.5 py-1 text-ink-gray-5 hover:text-ink-gray-7"
+				class="inline-flex min-w-0 flex-shrink-0 items-center rounded-3 px-0.5 py-1 text-ink-gray-5 hover:text-ink-gray-7"
 			>
 				<LucideIcon
 					v-if="crumb.home"
@@ -50,7 +50,9 @@ const crumbs = computed(() => {
 		const workspaces = mod?.workspaces || [];
 		const ws = workspaces.find((w) => w.name === route.params.workspaceName) || workspaces[0];
 		if (!mod || !ws) return [home, { label: pageTitle.value }];
-		return [home, { label: mod.label, to: { name: "Home", query: { group: mod.name } } }, { label: ws.label }];
+		// A Desk module's crumb opens its first page; others open their icons on Home.
+		const modTo = mod.desk ? moduleHomeRoute(mod) : { name: "Home", query: { group: mod.name } };
+		return [home, { label: mod.label, to: modTo }, { label: ws.label }];
 	}
 	if (!doctypeRoute) return [home, { label: pageTitle.value }];
 
