@@ -54,7 +54,7 @@ watch(
 	{ immediate: true }
 );
 
-// index.html ships a fixed title and icon; once branding is in, the tab shows
+// index.html ships a fixed title and no icon; once branding is in, the tab shows
 // this site's own name and favicon.
 watchEffect(() => {
 	document.title = pageTitle.value ? `${pageTitle.value} · ${appName.value}` : appName.value;

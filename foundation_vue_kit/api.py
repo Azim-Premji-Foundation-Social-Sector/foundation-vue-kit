@@ -46,7 +46,10 @@ def get_app_branding():
 		"organisation_name": settings.get("organisation_name") or app_name,
 		"app_logo": settings.app_logo or None,
 		"app_logo_dark": settings.app_logo_dark or settings.app_logo or None,
-		"favicon": settings.get("favicon") or None,
+		# Without its own favicon, the kit shows the one Desk uses for this site.
+		"favicon": settings.get("favicon")
+		or frappe.db.get_single_value("Website Settings", "favicon")
+		or None,
 		"default_theme": (settings.get("default_theme") or "Light").lower(),
 		"brand_color": brand_color(settings.get("brand_color")),
 	}
