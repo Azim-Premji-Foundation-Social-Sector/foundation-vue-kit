@@ -131,6 +131,7 @@ def get_app_modules():
 		if mod:
 			order = override.sort_order if override and override.sort_order else 100 + dock["order"].get(shell, 900)
 			modules.append((order, mod))
+	modules = group_desktop_folders(modules)
 	modules.sort(key=lambda pair: (pair[0], pair[1]["label"].casefold()))
 	return [mod for _order, mod in modules]
 
@@ -289,16 +290,18 @@ def legacy_desk_sidebars():
 	}
 
 
-def desktop_icon_sidebars():
-	"""Casefolded names of the sidebars Desk's Desktop shows the session user
-	(v16.0 to v16.49): those a visible Desktop Icon links to, either directly or
-	inside a visible folder, as Desk's get_desktop_icons decides. An app icon
-	with no icons inside it opens the sidebar of the same name."""
+def visible_desktop_icons():
+	"""Desk's Desktop Icons the session user sees, in Desk's order: not hidden,
+	not limited to roles the user lacks, and not inside a hidden folder, as
+	Desk's get_desktop_icons decides. Empty where there are none (before v16)."""
+	if not frappe.db.table_exists("Desktop Icon"):
+		return []
 	user = frappe.session.user
 	icons = frappe.get_all(
 		"Desktop Icon",
 		or_filters={"standard": 1, "owner": ["in", ["Administrator", user]]},
-		fields=["name", "label", "icon_type", "link_type", "link_to", "parent_icon", "hidden"],
+		fields=["name", "label", "icon", "icon_type", "link_type", "link_to", "parent_icon", "hidden", "idx"],
+		order_by="idx asc",
 	)
 	limited = {}
 	for row in frappe.get_all(
@@ -307,17 +310,98 @@ def desktop_icon_sidebars():
 		limited.setdefault(row.parent, set()).add(row.role)
 	roles = set(frappe.get_roles(user))
 	visible = [i for i in icons if not i.hidden and (not limited.get(i.name) or limited[i.name] & roles)]
-	top = {i.label for i in visible if not i.parent_icon}
-	visible = [i for i in visible if not i.parent_icon or i.parent_icon in top]
-	parents = {i.parent_icon for i in visible if i.parent_icon}
+	# parent_icon names the folder's record, which Desk names after its label.
+	top = {key for i in visible if not i.parent_icon for key in (i.name, i.label)}
+	return [i for i in visible if not i.parent_icon or i.parent_icon in top]
 
+
+def desktop_icon_sidebars():
+	"""Casefolded names of the sidebars Desk's Desktop shows the session user
+	(v16.0 to v16.49): those a visible icon links to, directly or inside a
+	folder. An app icon with no icons inside it opens the sidebar of its name."""
+	icons = visible_desktop_icons()
+	parents = {i.parent_icon for i in icons if i.parent_icon}
 	names = set()
-	for icon in visible:
+	for icon in icons:
 		if icon.link_type == "Workspace Sidebar" and icon.link_to:
 			names.add(icon.link_to.casefold())
-		elif icon.icon_type == "App" and icon.label not in parents:
+		elif icon.icon_type == "App" and icon.name not in parents and icon.label not in parents:
 			names.add(icon.label.casefold())
 	return names
+
+
+def desktop_icon_folders():
+	"""Desk's Desktop folders (a Folder or App icon with sidebar icons inside):
+	[{label, icon, shells: [casefolded sidebar names, in Desk's order]}]."""
+	icons = visible_desktop_icons()
+	inside = {}
+	for icon in icons:
+		if icon.parent_icon and icon.link_type == "Workspace Sidebar" and icon.link_to:
+			inside.setdefault(icon.parent_icon, []).append(icon.link_to.casefold())
+	folders = []
+	for icon in icons:
+		shells = None if icon.parent_icon else inside.get(icon.name) or inside.get(icon.label)
+		if shells:
+			folders.append({"label": icon.label, "icon": icon.icon, "shells": shells})
+	return folders
+
+
+def group_desktop_folders(modules):
+	"""One Home tile per Desk folder, as Desk's Desktop shows it: the modules of
+	the sidebars inside it become one module, each sidebar a heading in its
+	sidebar. `modules` is [(order, module)]; the result is the same shape."""
+	try:
+		folders = desktop_icon_folders()
+	except Exception:
+		# The tiles still show, one per sidebar, if the icons can't be read.
+		frappe.log_error(title="Foundation Vue Kit: could not read Desk's Desktop folders")
+		return modules
+	by_shell = {mod["name"].casefold(): (order, mod) for order, mod in modules if mod.get("desk")}
+	used, folded = set(), []
+	for folder in folders:
+		members = [by_shell[s] for s in folder["shells"] if s in by_shell and s not in used]
+		if not members:
+			continue
+		used.update(mod["name"].casefold() for _order, mod in members)
+		# A module named like the folder (an app's own sidebar) is what the folder stands for.
+		used.add(folder["label"].casefold())
+		folded.append((min(order for order, _mod in members), folder_module(folder, [m for _o, m in members])))
+	kept = [(order, mod) for order, mod in modules if not (mod.get("desk") and mod["name"].casefold() in used)]
+	return kept + folded
+
+
+def folder_module(folder, members):
+	"""The modules inside one Desk folder as one module. A member with more than
+	one row gets its own heading; a member that is just one workspace stays a row."""
+	items, workspaces, doctypes, seen_ws, seen_dt = [], [], [], set(), set()
+	for mod in members:
+		if len(mod["items"]) > 1:
+			items.append(
+				{"type": "Section Break", "label": mod["label"], "icon": None, "collapsible": False, "keep_closed": False}
+			)
+			# A Spacer closes the heading's group, so the next member isn't put under it.
+			items += [*mod["items"], {"type": "Spacer"}]
+		else:
+			items += mod["items"]
+		for page in mod["workspaces"]:
+			if page["name"] not in seen_ws:
+				seen_ws.add(page["name"])
+				workspaces.append(page)
+		for item in mod["doctypes"]:
+			if item["doctype_name"] not in seen_dt:
+				seen_dt.add(item["doctype_name"])
+				doctypes.append(item)
+	first = members[0]
+	return {
+		**first,
+		"name": folder["label"],
+		"label": folder["label"],
+		"icon": first["icon"] or folder["icon"],
+		"description": "",
+		"workspaces": workspaces,
+		"items": items,
+		"doctypes": doctypes,
+	}
 
 
 def home_shells():
