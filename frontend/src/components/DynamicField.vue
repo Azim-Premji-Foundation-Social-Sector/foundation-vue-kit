@@ -76,12 +76,32 @@
 			</p>
 		</div>
 
+		<PhoneField
+			v-else-if="controlType === 'phone'"
+			:label="field.label"
+			:required="isRequired"
+			:disabled="isReadOnly"
+			:model-value="modelValue"
+			@update:model-value="emit('update:modelValue', $event)"
+		/>
+
+		<RatingField
+			v-else-if="controlType === 'rating'"
+			:label="field.label"
+			:required="isRequired"
+			:disabled="isReadOnly"
+			:options="field.options"
+			:model-value="modelValue"
+			@update:model-value="emit('update:modelValue', $event)"
+		/>
+
 		<!-- Keyed by the target doctype: a Dynamic Link's can change. -->
 		<LinkField
 			v-else-if="controlType === 'link' && linkField.options"
 			:key="linkField.options"
 			:field="linkField"
 			:filters="linkFilters"
+			:reference-doctype="field.parent || doctype"
 			:disabled="isReadOnly"
 			:model-value="modelValue"
 			@update:model-value="emit('update:modelValue', $event)"
@@ -132,6 +152,8 @@
 import { computed, ref } from "vue";
 import { Button, ErrorMessage, FileUploader, FormControl, FormLabel } from "frappe-ui";
 import LinkField from "@/components/LinkField.vue";
+import PhoneField from "@/components/PhoneField.vue";
+import RatingField from "@/components/RatingField.vue";
 import TableMultiSelectField from "@/components/TableMultiSelectField.vue";
 import { getValidatorForField } from "@/utils/validation";
 import { evaluateDependsOn } from "@/utils/dependsOn";
@@ -167,7 +189,17 @@ const isRequired = computed(
 			))
 );
 const effField = computed(() => ({ ...props.field, reqd: isRequired.value ? 1 : 0 }));
-const isReadOnly = computed(() => !!props.field.read_only || props.readOnly);
+const isReadOnly = computed(
+	() =>
+		!!props.field.read_only ||
+		props.readOnly ||
+		(!!props.field.read_only_depends_on &&
+			evaluateDependsOn(
+				props.field.read_only_depends_on,
+				props.siblingValues,
+				props.parentValues
+			))
+);
 
 const NUMBER_FIELDTYPES = new Set(["Int", "Long Int", "Float", "Currency", "Percent"]);
 
@@ -203,7 +235,9 @@ const controlType = computed(() => {
 		case "Password":
 			return "password";
 		case "Phone":
-			return "tel";
+			return "phone";
+		case "Rating":
+			return "rating";
 		case "Attach":
 		case "Attach Image":
 			return "attach";

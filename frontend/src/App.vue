@@ -33,6 +33,8 @@ import { useRoute, useRouter } from "vue-router";
 import { Button, FrappeUIProvider } from "frappe-ui";
 import "@/data/session";
 import "@/data/theme";
+// Loaded on every page, the login page included: it sets the tab title, favicon and default theme.
+import "@/data/branding";
 
 // Only failures while a page is set up or drawn blank the screen; a failing
 // button click does not. Vue names the step in words in development and as an

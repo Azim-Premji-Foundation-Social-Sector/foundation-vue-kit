@@ -3,6 +3,7 @@ import { session, initialUserCheck, userResource } from "@/data/session";
 import {
 	modulesResource,
 	findModuleByRoute,
+	findModuleByName,
 	findModuleByPagePath,
 	setActiveModule,
 } from "@/data/modules";
@@ -24,6 +25,14 @@ const routes = [
 		path: "/app-settings",
 		name: "AppSettings",
 		component: () => import("@/pages/AppSettingsPage.vue"),
+	},
+	// A module's own page, built from the Desk workspace it is linked to.
+	{
+		path: "/module/:moduleName",
+		name: "ModulePage",
+		component: () => import("@/pages/ModulePage.vue"),
+		props: (route) => ({ moduleName: route.params.moduleName }),
+		meta: { remountOnParamChange: true },
 	},
 	// Generic metadata-driven pages for any doctype listed in an App Module
 	// Setting (or a settings doctype). The guard below resolves :doctypeRoute to
@@ -108,7 +117,11 @@ router.beforeEach(async (to, from) => {
 
 	await Promise.all([ensureLoaded(modulesResource), ensureLoaded(settingsEntriesResource)]);
 
-	if (to.params.doctypeRoute) {
+	if (to.name === "ModulePage") {
+		const mod = findModuleByName(to.params.moduleName);
+		if (!mod?.workspace) return { name: "Home" };
+		setActiveModule(mod);
+	} else if (to.params.doctypeRoute) {
 		const item = findModuleByRoute(to.params.doctypeRoute);
 		if (item) {
 			to.meta.resolvedDoctype = item.doctype_name;

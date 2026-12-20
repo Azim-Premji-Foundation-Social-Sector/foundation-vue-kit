@@ -29,6 +29,7 @@
 				<Button
 					icon-left="lucide-send"
 					variant="solid"
+					class="btn-brand"
 					size="sm"
 					:loading="form.resetLoading.value"
 					@click="form.submitForgotPassword"

@@ -5,13 +5,17 @@
 		:width="embedded ? '100%' : undefined"
 	>
 		<SidebarHeader
+			v-if="showHeader"
 			:title="appName"
 			:subtitle="session.full_name || session.user || ''"
 			:logo="appLogo || undefined"
 			:menu-items="menuItems"
 		/>
 
-		<div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
+		<div
+			class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2"
+			:class="{ 'pt-2': !showHeader }"
+		>
 			<SidebarItem
 				label="Home"
 				icon="lucide-house"
@@ -27,6 +31,14 @@
 				:label="mod.label"
 				class="mt-2"
 			>
+				<!-- A module linked to a Desk workspace opens on its own page. -->
+				<SidebarItem
+					v-if="mod.workspace"
+					label="Overview"
+					icon="lucide-layout-dashboard"
+					:route="{ name: 'ModulePage', params: { moduleName: mod.name } }"
+					:active="route.name === 'ModulePage' && route.params.moduleName === mod.name"
+				/>
 				<template v-for="row in moduleRows(mod)" :key="row.key">
 					<div v-if="row.spacer" class="h-2" />
 					<SidebarLabel v-else-if="row.heading">{{ row.label }}</SidebarLabel>
@@ -92,6 +104,8 @@ import { useAccountMenu } from "@/data/accountMenu";
 const props = defineProps({
 	// Rendered inside the mobile drawer (MobileShell): full width, never collapsed.
 	embedded: { type: Boolean, default: false },
+	// The desktop layout shows the app name and logo in the top bar instead.
+	showHeader: { type: Boolean, default: true },
 });
 
 const route = useRoute();

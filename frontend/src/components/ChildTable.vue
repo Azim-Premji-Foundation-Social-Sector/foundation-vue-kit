@@ -116,7 +116,8 @@
 			</div>
 			<template #actions>
 				<div class="flex justify-end">
-					<Button variant="solid" icon-left="lucide-check" @click="showRowEditor = false"
+					<Button variant="solid"
+					class="btn-brand" icon-left="lucide-check" @click="showRowEditor = false"
 						>Done</Button
 					>
 				</div>

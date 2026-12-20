@@ -1,34 +1,23 @@
 <template>
-	<!-- Brand and breadcrumbs on the left; search, theme and account on the right.
-  Page actions (Save, New, Delete...) live in each page's own PageHeader. -->
-	<div
-		class="flex h-[3.25rem] flex-shrink-0 items-center gap-4 border-b border-outline-gray-1 bg-surface-base px-5"
-	>
-		<div class="flex min-w-0 flex-1 items-center gap-2">
-			<!-- Without a sidebar the brand, normally at the top of the sidebar, sits here. -->
-			<template v-if="!hasSidebar">
-				<router-link
-					:to="{ name: 'Home' }"
-					class="flex min-w-0 flex-shrink-0 items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-surface-gray-1"
-					aria-label="Home"
-				>
-					<img
-						v-if="appLogo"
-						:src="appLogo"
-						class="h-8 max-w-[7.5rem] flex-shrink-0 object-contain object-left"
-						alt=""
-					/>
-					<span class="truncate text-[0.9375rem] font-bold text-ink-gray-8">{{
-						appName
-					}}</span>
-				</router-link>
-				<span v-if="!isHome" class="h-6 w-px flex-shrink-0 bg-outline-gray-3" />
-			</template>
-			<Breadcrumbs v-if="!isHome" />
-		</div>
+	<!-- The brand bar: logo and app name on the left; theme and account on the
+  right (search opens with Ctrl+K). Breadcrumbs and page actions live in the page itself. -->
+	<div class="brand-bar flex h-[3.25rem] flex-shrink-0 items-center gap-3 px-4 sm:px-5">
+		<router-link
+			:to="{ name: 'Home' }"
+			class="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1"
+			aria-label="Home"
+		>
+			<span
+				class="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white text-xs font-bold text-brand"
+			>
+				<img v-if="appLogoLight" :src="appLogoLight" class="h-full w-full object-contain p-1" alt="" />
+				<template v-else>{{ appInitials }}</template>
+			</span>
+			<span class="truncate text-[0.9375rem] font-semibold">{{ appName }}</span>
+		</router-link>
 
-		<div class="flex flex-shrink-0 items-center gap-2">
-			<AwesomeBar />
+		<div class="ml-auto flex flex-shrink-0 items-center gap-1.5">
+			<AwesomeBar :show-button="false" />
 			<Button
 				variant="ghost"
 				:icon="currentTheme === 'dark' ? 'lucide-moon' : 'lucide-sun'"
@@ -46,19 +35,9 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
-import { useRoute } from "vue-router";
 import { Button } from "frappe-ui";
 import AwesomeBar from "@/components/AwesomeBar.vue";
-import Breadcrumbs from "@/components/Breadcrumbs.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
-import { appLogo, appName } from "@/data/branding";
+import { appInitials, appLogoLight, appName } from "@/data/branding";
 import { currentTheme, toggleTheme } from "@/data/theme";
-
-defineProps({
-	hasSidebar: { type: Boolean, default: false },
-});
-
-const route = useRoute();
-const isHome = computed(() => route.name === "Home");
 </script>

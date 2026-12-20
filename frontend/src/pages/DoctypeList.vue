@@ -17,6 +17,7 @@
 				<Button
 					v-if="metaResource.data"
 					variant="solid"
+					class="btn-brand"
 					icon-left="lucide-plus"
 					@click="goToNew"
 					>New</Button
@@ -52,6 +53,8 @@
 						v-if="field.fieldtype === 'Select' || field.fieldtype === 'Check'"
 						v-model="quickFilters[field.fieldname]"
 						type="select"
+						:placeholder="field.label"
+						:aria-label="field.label"
 						:options="quickFilterOptions(field)"
 					/>
 					<FormControl
@@ -379,6 +382,11 @@ const pageResource = useCall({
 	params: () => listParams(0),
 	immediate: false,
 });
+// Declared before moreResource: useCall reads its params as soon as it is
+// created, and moreResource's params read allRows.
+const allRows = computed(() => [...(pageResource.data || []), ...moreRows.value]);
+// Declared before loadPage, which clears the selection on every reload.
+const selectedNames = ref([]);
 const moreResource = useCall({
 	url: `/api/v2/document/${props.doctype}`,
 	method: "GET",
@@ -392,7 +400,6 @@ const countResource = useCall({
 	immediate: false,
 });
 
-const allRows = computed(() => [...(pageResource.data || []), ...moreRows.value]);
 const totalCount = computed(() => countResource.data ?? allRows.value.length);
 const canLoadMore = computed(() => allRows.value.length < totalCount.value);
 // An aborted request (a newer one replaced it) is not an error worth showing.
@@ -444,7 +451,6 @@ watch(
 );
 
 // --- Selection & bulk delete -----------------------------------------------
-const selectedNames = ref([]);
 const allSelected = computed(
 	() =>
 		allRows.value.length > 0 &&

@@ -1,16 +1,17 @@
 <template>
 	<div class="flex h-screen flex-col bg-white dark:bg-gray-900 lg:flex-row">
 		<div
-			class="relative flex flex-shrink-0 flex-col justify-between overflow-hidden bg-gradient-to-br from-emerald-700 to-teal-800 p-6 text-white sm:p-8 lg:w-1/2 lg:justify-between lg:p-12"
+			class="relative flex flex-shrink-0 flex-col justify-between overflow-hidden bg-gradient-to-br from-green-700 to-teal-800 p-6 text-white sm:p-8 lg:w-1/2 lg:justify-between lg:p-12"
 		>
 			<div class="flex items-center gap-3">
 				<div
 					class="login-logo flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl bg-white/10 text-2xl font-semibold drop-shadow-lg sm:h-20 sm:w-20 sm:text-3xl lg:h-24 lg:w-24"
 				>
-					FK
+					<img v-if="appLogoLight" :src="appLogoLight" :alt="appName" class="h-full w-full rounded-[inherit] bg-white object-contain p-1.5" />
+					<template v-else>{{ appInitials }}</template>
 				</div>
 				<span class="login-rise text-xl font-semibold lg:text-2xl" style="--d: 0.25s"
-					>Foundation Vue Kit</span
+					>{{ appName }}</span
 				>
 			</div>
 
@@ -38,7 +39,7 @@
 				class="login-rise mt-6 hidden text-xs text-white/40 lg:mt-0 lg:block"
 				style="--d: 0.7s"
 			>
-				&copy; {{ new Date().getFullYear() }} Foundation Vue Kit
+				&copy; {{ new Date().getFullYear() }} {{ organisationName }}
 			</p>
 
 			<div
@@ -123,7 +124,7 @@
 						size="lg"
 						type="submit"
 						:loading="form.loginResource.loading"
-						class="login-submit-btn !bg-emerald-700 hover:!bg-emerald-800"
+						class="btn-brand login-submit-btn !bg-green-700 hover:!bg-green-800"
 					>
 						Log in
 					</Button>
@@ -140,6 +141,7 @@ import { ref, watch } from "vue";
 import { Button, ErrorMessage, FormControl } from "frappe-ui";
 import ForgotPasswordDialog from "@/components/ForgotPasswordDialog.vue";
 import { useLoginForm } from "@/composables/useLoginForm";
+import { appInitials, appLogoLight, appName, organisationName } from "@/data/branding";
 
 defineProps({
 	headline: { type: String, default: "A shared base for every Foundation app." },

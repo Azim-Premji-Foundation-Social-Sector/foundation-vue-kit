@@ -6,19 +6,20 @@
     mockup built from plain CSS/SVG shapes (no fabricated real data), and
     3 feature highlights. Hidden below lg. -->
 		<div
-			class="relative hidden flex-shrink-0 flex-col overflow-hidden bg-gradient-to-br from-sky-50 via-white to-sky-50 px-10 py-10 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 lg:flex lg:w-[56%] lg:justify-between lg:px-16 lg:py-12"
+			class="relative hidden flex-shrink-0 flex-col overflow-hidden bg-gradient-to-br from-blue-50 via-white to-blue-50 px-10 py-10 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 lg:flex lg:w-[56%] lg:justify-between lg:px-16 lg:py-12"
 		>
 			<div class="flex items-center gap-4">
 				<div
-					class="login-logo-in flex h-12 w-12 items-center justify-center rounded-xl bg-sky-600 text-sm font-semibold text-white"
+					class="login-logo-in flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-sm font-semibold text-white"
 				>
-					FK
+					<img v-if="appLogoLight" :src="appLogoLight" :alt="appName" class="h-full w-full rounded-[inherit] bg-white object-contain p-1.5" />
+					<template v-else>{{ appInitials }}</template>
 				</div>
 				<span
 					class="login-fade-in text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100"
 					style="animation-delay: 80ms"
 				>
-					Foundation Vue Kit
+					{{ appName }}
 				</span>
 			</div>
 
@@ -27,7 +28,7 @@
 					<h1
 						class="text-3xl font-bold leading-tight text-gray-900 dark:text-gray-100 sm:text-4xl"
 					>
-						One base, <span class="text-sky-600 dark:text-sky-400">every app</span>
+						One base, <span class="text-blue-600 dark:text-blue-400">every app</span>
 					</h1>
 					<p class="mt-4 text-sm text-gray-600 dark:text-gray-400 sm:text-base">
 						{{ headline }}
@@ -39,14 +40,14 @@
 					style="animation-delay: 220ms"
 				>
 					<div
-						class="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-xl shadow-sky-600/10 dark:border-gray-800 dark:bg-gray-800"
+						class="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-xl shadow-blue-600/10 dark:border-gray-800 dark:bg-gray-800"
 					>
 						<div
 							class="flex items-center gap-1.5 border-b border-gray-100 bg-gray-50 px-4 py-2.5 dark:border-gray-700 dark:bg-gray-800/60"
 						>
 							<span class="h-2.5 w-2.5 rounded-full bg-red-300" />
 							<span class="h-2.5 w-2.5 rounded-full bg-amber-300" />
-							<span class="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+							<span class="h-2.5 w-2.5 rounded-full bg-green-300" />
 							<span class="ml-2 text-xs font-medium text-gray-400 dark:text-gray-500"
 								>Module Overview</span
 							>
@@ -62,7 +63,7 @@
 									class="flex h-full flex-1 items-end gap-0.5"
 								>
 									<span
-										class="mock-bar flex-1 rounded-sm bg-sky-600/70"
+										class="mock-bar flex-1 rounded-sm bg-blue-600/70"
 										:style="{
 											height: bar + '%',
 											animationDelay: i * 80 + 'ms',
@@ -85,7 +86,7 @@
 						:style="{ animationDelay: 320 + i * 90 + 'ms' }"
 					>
 						<span
-							class="login-feature-icon flex h-9 w-9 items-center justify-center rounded-lg bg-white text-sky-600 shadow-sm transition-all duration-300 dark:bg-gray-800 dark:text-sky-400"
+							class="login-feature-icon flex h-9 w-9 items-center justify-center rounded-lg bg-white text-blue-600 shadow-sm transition-all duration-300 dark:bg-gray-800 dark:text-blue-400"
 						>
 							<LucideIcon :name="feature.icon" class="h-4 w-4" />
 						</span>
@@ -103,22 +104,23 @@
 				class="login-fade-in mt-8 text-xs text-gray-400 dark:text-gray-500"
 				style="animation-delay: 120ms"
 			>
-				&copy; {{ new Date().getFullYear() }} Foundation Vue Kit
+				&copy; {{ new Date().getFullYear() }} {{ organisationName }}
 			</p>
 		</div>
 
 		<!-- Mobile-only brand band. -->
 		<div
-			class="relative flex flex-shrink-0 flex-col gap-3 overflow-hidden bg-gradient-to-br from-sky-50 via-white to-sky-50 px-6 py-6 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 lg:hidden"
+			class="relative flex flex-shrink-0 flex-col gap-3 overflow-hidden bg-gradient-to-br from-blue-50 via-white to-blue-50 px-6 py-6 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 lg:hidden"
 		>
 			<div class="flex items-center gap-3">
 				<div
-					class="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-600 text-sm font-semibold text-white"
+					class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-sm font-semibold text-white"
 				>
-					FK
+					<img v-if="appLogoLight" :src="appLogoLight" :alt="appName" class="h-full w-full rounded-[inherit] bg-white object-contain p-1.5" />
+					<template v-else>{{ appInitials }}</template>
 				</div>
 				<span class="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-100"
-					>Foundation Vue Kit</span
+					>{{ appName }}</span
 				>
 			</div>
 			<span class="text-xs font-medium text-gray-500 dark:text-gray-400"
@@ -127,11 +129,11 @@
 		</div>
 
 		<div
-			class="flex flex-1 items-center justify-center bg-gradient-to-br from-sky-50 via-white to-sky-50 px-6 py-8 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 sm:px-8 sm:py-10"
+			class="flex flex-1 items-center justify-center bg-gradient-to-br from-blue-50 via-white to-blue-50 px-6 py-8 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 sm:px-8 sm:py-10"
 		>
 			<div class="login-form-in w-full max-w-sm">
 				<span
-					class="login-welcome-icon mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-gray-800 dark:text-sky-400"
+					class="login-welcome-icon mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-gray-800 dark:text-blue-400"
 				>
 					<LucideIcon name="log-in" class="h-5 w-5" />
 				</span>
@@ -139,11 +141,11 @@
 					Welcome back
 				</h1>
 				<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-					Sign in to continue to Foundation Vue Kit.
+					Sign in to continue to {{ appName }}.
 				</p>
 
 				<form
-					class="login-form mt-6 flex flex-col gap-5 rounded-2xl border bg-white p-6 shadow-lg shadow-gray-200/60 transition-all duration-300 hover:shadow-xl hover:shadow-sky-600/10 dark:bg-gray-900 dark:shadow-none sm:mt-8 sm:p-7"
+					class="login-form mt-6 flex flex-col gap-5 rounded-2xl border bg-white p-6 shadow-lg shadow-gray-200/60 transition-all duration-300 hover:shadow-xl hover:shadow-blue-600/10 dark:bg-gray-900 dark:shadow-none sm:mt-8 sm:p-7"
 					:class="[
 						shake && 'login-form-shake',
 						form.loginResource.error
@@ -204,7 +206,7 @@
 						size="md"
 						type="submit"
 						:loading="form.loginResource.loading"
-						class="login-submit-btn !bg-sky-600 hover:!bg-sky-700"
+						class="btn-brand login-submit-btn !bg-blue-600 hover:!bg-blue-700"
 					>
 						<span class="flex items-center justify-center gap-1.5">
 							Sign In
@@ -225,6 +227,7 @@ import { Button, ErrorMessage, FormControl } from "frappe-ui";
 import LucideIcon from "@/components/LucideIcon.vue";
 import ForgotPasswordDialog from "@/components/ForgotPasswordDialog.vue";
 import { useLoginForm } from "@/composables/useLoginForm";
+import { appInitials, appLogoLight, appName, organisationName } from "@/data/branding";
 
 defineProps({
 	headline: {

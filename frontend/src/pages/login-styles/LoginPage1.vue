@@ -1,90 +1,53 @@
 <template>
 	<div class="flex min-h-screen flex-col bg-white dark:bg-gray-900 lg:flex-row">
-		<!-- Left: brand panel with a decorative preview card, not scattered
-    icons - gives the panel real content instead of empty gradient space. -->
+		<!-- Left: a flat panel in the site's brand colour with its logo, name and
+    login headline (App Setting). -->
 		<div
-			class="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-gray-900 to-gray-700 p-10 text-white lg:flex lg:w-[46%] xl:w-2/5"
+			class="brand-band hidden flex-col justify-between gap-10 p-12 text-white lg:flex lg:w-1/2"
 		>
-			<div
-				class="pointer-events-none absolute inset-0 opacity-[0.06]"
-				aria-hidden="true"
-				style="
-					background-image: linear-gradient(white 1px, transparent 1px),
-						linear-gradient(90deg, white 1px, transparent 1px);
-					background-size: 2.75rem 2.75rem;
-				"
-			/>
-
-			<div class="login-in relative z-10 flex items-center gap-3" style="--d: 0ms">
+			<div class="login-in flex items-center gap-3" style="--d: 0ms">
 				<div
-					class="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl bg-white/10 text-lg font-semibold"
+					class="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white text-sm font-bold text-brand"
 				>
-					FK
+					<img v-if="appLogoLight" :src="appLogoLight" :alt="appName" class="h-full w-full object-contain p-1.5" />
+					<template v-else>{{ appInitials }}</template>
 				</div>
-				<span class="text-lg font-semibold leading-tight">Foundation Vue Kit</span>
-			</div>
-
-			<div class="login-in relative z-10" style="--d: 80ms">
-				<h1 class="max-w-sm text-3xl font-semibold leading-tight">{{ headline }}</h1>
-				<p class="mt-3 max-w-sm text-sm text-white/75">{{ description }}</p>
-
-				<div
-					class="login-float mt-8 flex w-full max-w-xs items-center gap-3 rounded-2xl bg-white/10 p-4 shadow-xl backdrop-blur-sm"
-				>
-					<span
-						class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15"
+				<div class="min-w-0">
+					<p class="truncate text-base font-semibold leading-tight">{{ appName }}</p>
+					<p
+						v-if="organisationName !== appName"
+						class="truncate text-sm text-white/80"
 					>
-						<LucideIcon name="layout-grid" class="h-5 w-5" />
-					</span>
-					<span
-						class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15"
-					>
-						<LucideIcon name="users" class="h-5 w-5" />
-					</span>
-					<span
-						class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15"
-					>
-						<LucideIcon name="shield-check" class="h-5 w-5" />
-					</span>
-					<span class="min-w-0 flex-1 truncate text-xs text-white/70"
-						>Layout, records and access, built in</span
-					>
+						{{ organisationName }}
+					</p>
 				</div>
 			</div>
 
-			<p class="login-in relative z-10 text-xs text-white/50" style="--d: 160ms">
-				&copy; {{ new Date().getFullYear() }} Foundation Vue Kit
+			<div class="login-in max-w-md" style="--d: 80ms">
+				<h1 class="text-4xl font-semibold leading-[1.1]">{{ headline }}</h1>
+				<p class="mt-4 text-base leading-relaxed text-white/85">{{ description }}</p>
+			</div>
+
+			<p class="login-in text-xs text-white/70" style="--d: 160ms">
+				&copy; {{ new Date().getFullYear() }} {{ organisationName }}
 			</p>
 		</div>
 
-		<!-- Mobile-only branded strip - same gradient, condensed. -->
-		<div
-			class="login-in relative flex items-center gap-3 overflow-hidden bg-gradient-to-br from-gray-900 to-gray-700 p-6 text-white lg:hidden"
-			style="--d: 0ms"
-		>
+		<!-- Phones: a condensed strip in the same colour. -->
+		<div class="brand-band login-in flex items-center gap-3 p-5 text-white lg:hidden" style="--d: 0ms">
 			<div
-				class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg bg-white/10 text-sm font-semibold"
+				class="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white text-sm font-bold text-brand"
 			>
-				FK
+				<img v-if="appLogoLight" :src="appLogoLight" :alt="appName" class="h-full w-full object-contain p-1" />
+				<template v-else>{{ appInitials }}</template>
 			</div>
-			<span class="text-lg font-semibold leading-tight">Foundation Vue Kit</span>
+			<span class="text-lg font-semibold leading-tight">{{ appName }}</span>
 		</div>
 
-		<div
-			class="flex flex-1 items-center justify-center bg-white px-6 py-10 dark:bg-gray-900 sm:px-10"
-		>
-			<div
-				class="login-in w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-800 dark:bg-gray-900"
-				style="--d: 40ms"
-			>
-				<div class="text-center">
-					<h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100">
-						Welcome back
-					</h2>
-					<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-						Log in to continue to your dashboard.
-					</p>
-				</div>
+		<div class="flex flex-1 items-center justify-center px-6 py-10 sm:px-10">
+			<div class="login-in w-full max-w-sm" style="--d: 40ms">
+				<h2 class="text-2xl font-semibold text-gray-900 dark:text-gray-100">Welcome back</h2>
+				<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Log in to continue.</p>
 
 				<form
 					class="login-form mt-6 flex flex-col gap-5 rounded-xl p-0.5 transition-colors"
@@ -141,6 +104,7 @@
 					<Button
 						icon-left="lucide-log-in"
 						variant="solid"
+					class="btn-brand"
 						size="md"
 						type="submit"
 						:loading="form.loginResource.loading"
@@ -161,6 +125,7 @@ import { Button, ErrorMessage, FormControl } from "frappe-ui";
 import LucideIcon from "@/components/LucideIcon.vue";
 import ForgotPasswordDialog from "@/components/ForgotPasswordDialog.vue";
 import { useLoginForm } from "@/composables/useLoginForm";
+import { appInitials, appLogoLight, appName, organisationName } from "@/data/branding";
 
 defineProps({
 	headline: { type: String, default: "Shared Vue 3 + frappe-ui base for Foundation apps." },
@@ -197,18 +162,6 @@ watch(
 	}
 }
 
-.login-float {
-	animation: login-float 5s ease-in-out infinite;
-}
-@keyframes login-float {
-	0%,
-	100% {
-		transform: translateY(0);
-	}
-	50% {
-		transform: translateY(-6px);
-	}
-}
 
 .login-form-shake {
 	animation: login-form-shake 0.4s ease-in-out;
@@ -235,7 +188,6 @@ watch(
 
 @media (prefers-reduced-motion: reduce) {
 	.login-in,
-	.login-float,
 	.login-form-shake {
 		animation: none;
 		opacity: 1;

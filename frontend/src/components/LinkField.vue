@@ -2,18 +2,20 @@
 	<div>
 		<div class="flex items-end gap-1.5">
 			<Combobox
+				v-model:query="query"
 				class="min-w-0 flex-1"
-				open-on-focus
-				open-on-click
+				trigger="button"
+				:filterable="false"
 				:label="field.label"
 				:required="!!field.reqd"
 				:options="options"
-				:loading="recordsResource.loading"
+				:loading="searching"
 				:disabled="disabled"
 				:placeholder="
 					filtersPending ? 'Select a value above first' : `Select ${field.label}`
 				"
 				:model-value="modelValue ?? null"
+				@update:open="onOpen"
 				@update:model-value="(value) => emit('update:modelValue', value || null)"
 			/>
 			<Button
@@ -54,6 +56,7 @@
 					<Button @click="showCreateDialog = false">Cancel</Button>
 					<Button
 						variant="solid"
+					class="btn-brand"
 						icon-left="lucide-plus"
 						:loading="creating"
 						@click="submitNewRecord"
@@ -68,6 +71,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useDebounceFn } from "@vueuse/core";
 import {
 	Button,
 	Combobox,
@@ -79,6 +83,7 @@ import {
 	useCall,
 } from "frappe-ui";
 import DynamicField from "@/components/DynamicField.vue";
+import { ensureTitlesForRows, linkTitle } from "@/data/linkTitles";
 import { findModuleByDoctype } from "@/data/modules";
 import { isDisplayField } from "@/data/useMeta";
 
@@ -89,17 +94,18 @@ const props = defineProps({
 	// State) - {fieldname: value | [operator, value]}.
 	filters: { type: Object, default: () => ({}) },
 	disabled: { type: Boolean, default: false },
+	// The doctype this field sits on: search_link uses it with the fieldname to
+	// apply the field's link_filters and any custom search query.
+	referenceDoctype: { type: String, default: null },
 });
 const emit = defineEmits(["update:modelValue"]);
 
-// The linked doctype's title_field is what people recognize a record by;
-// Frappe falls back to `name` without one.
+// The linked doctype's meta: its required fields for quick create.
 const metaResource = useCall({
 	url: `/api/v2/doctype/${props.field.options}/meta`,
 	method: "GET",
 	cacheKey: `foundation-vue-kit-meta-${props.field.options}`,
 });
-const titleField = computed(() => metaResource.data?.title_field || "name");
 
 // A cascading filter (District's state) is empty until the field it depends on
 // is filled. Querying without it would list every record instead of none.
@@ -109,29 +115,63 @@ const filtersPending = computed(() =>
 	)
 );
 
-// These are bounded master/lookup lists, not a paged view: a large fixed limit
-// stands in for "all" (the v2 API has no unlimited sentinel).
-const recordsResource = useCall({
-	url: `/api/v2/document/${props.field.options}`,
-	method: "GET",
-	params: () => ({
-		fields: JSON.stringify(
-			titleField.value === "name" ? ["name"] : ["name", titleField.value]
-		),
-		filters: JSON.stringify(props.filters),
-		limit: 1000,
-	}),
-	immediate: false,
-});
+// Desk's own Link search (frappe.desk.search.search_link): it searches the
+// target's search fields and title, applies permissions and the field's
+// link_filters, and returns one page. Real masters can hold thousands of
+// records, so nothing is loaded until the list is opened or typed in.
+const query = ref("");
+const results = ref([]);
+const searching = ref(false);
+let requestId = 0;
 
-// Fetch once the meta is in (so the first query already asks for the real
-// title field), and again whenever the cascading filters change.
+async function search() {
+	if (!props.field.options || filtersPending.value) {
+		results.value = [];
+		return;
+	}
+	const id = ++requestId;
+	searching.value = true;
+	try {
+		const rows = await call("frappe.desk.search.search_link", {
+			doctype: props.field.options,
+			txt: query.value,
+			filters: props.filters,
+			page_length: 20,
+			reference_doctype: props.referenceDoctype || undefined,
+			link_fieldname: props.field.fieldname,
+		});
+		// A slower earlier request must not overwrite newer results.
+		if (id === requestId) results.value = rows || [];
+	} catch {
+		if (id === requestId) results.value = [];
+	} finally {
+		if (id === requestId) searching.value = false;
+	}
+}
+
+const debouncedSearch = useDebounceFn(search, 250);
+watch(query, () => debouncedSearch());
 watch(
-	() => [JSON.stringify(props.filters), filtersPending.value, !!metaResource.data],
-	() => {
-		if (props.field.options && metaResource.data && !filtersPending.value)
-			recordsResource.fetch();
-	},
+	() => JSON.stringify(props.filters),
+	() => (results.value = [])
+);
+
+function onOpen(open) {
+	if (!open) return;
+	query.value = "";
+	search();
+}
+
+// The selected record's title, so the button shows it even when it isn't in
+// the current search results.
+watch(
+	() => props.modelValue,
+	(value) =>
+		value &&
+		ensureTitlesForRows(
+			[{ v: value }],
+			[{ fieldname: "v", fieldtype: "Link", options: props.field.options }]
+		),
 	{ immediate: true }
 );
 
@@ -147,10 +187,14 @@ const options = computed(() => {
 	if (filtersPending.value) return [];
 	// String(): an autoincrement doctype's names arrive as numbers, while the
 	// stored value is always a string - they must match for the label to show.
-	const opts = (recordsResource.data || []).map((r) => ({
-		label: String(r[titleField.value] || r.name),
-		value: String(r.name),
+	const opts = results.value.map((r) => ({
+		label: String(r.label || r.value),
+		value: String(r.value),
 	}));
+	const current = props.modelValue == null ? "" : String(props.modelValue);
+	if (current && !opts.some((o) => o.value === current)) {
+		opts.unshift({ label: String(linkTitle(props.field.options, current)), value: current });
+	}
 	if (createPermissionResource.data) {
 		opts.push({
 			type: "custom",
@@ -220,7 +264,6 @@ async function submitNewRecord() {
 		const created = await call("frappe.client.insert", { doc });
 		toast.success(`${props.field.options} created`);
 		showCreateDialog.value = false;
-		recordsResource.fetch();
 		emit("update:modelValue", String(created.name));
 	} catch (e) {
 		createError.value = e;

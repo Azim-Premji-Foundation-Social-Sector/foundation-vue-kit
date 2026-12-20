@@ -35,7 +35,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import LucideIcon from "@/components/LucideIcon.vue";
 import { pageTitle } from "@/data/pageTitle";
-import { findModuleByRoute } from "@/data/modules";
+import { findModuleByName, findModuleByRoute, moduleHomeRoute } from "@/data/modules";
 import { findSettingsEntryByRoute } from "@/data/settingsEntries";
 
 // Built from the route and module metadata (Home > module > doctype list >
@@ -45,19 +45,17 @@ const route = useRoute();
 const crumbs = computed(() => {
 	const home = { label: "Home", to: { name: "Home" }, home: true };
 	const doctypeRoute = route.params.doctypeRoute;
+	if (route.name === "ModulePage") {
+		return [home, { label: findModuleByName(route.params.moduleName)?.label || pageTitle.value }];
+	}
 	if (!doctypeRoute) return [home, { label: pageTitle.value }];
 
 	const moduleItem = findModuleByRoute(doctypeRoute);
 	const listLabel =
 		moduleItem?.label || findSettingsEntryByRoute(doctypeRoute)?.label || doctypeRoute;
 	const list = [home];
-	// Modules have no page of their own: the crumb opens Home scrolled to the module's card.
 	const mod = moduleItem?.module;
-	if (mod?.label)
-		list.push({
-			label: mod.label,
-			to: { name: "Home", query: { group: mod.name || mod.label } },
-		});
+	if (mod?.label) list.push({ label: mod.label, to: moduleHomeRoute(mod) });
 	list.push({ label: listLabel, to: { name: "DoctypeList", params: { doctypeRoute } } });
 
 	if (route.name === "DoctypeNew") list.push({ label: `New ${listLabel}` });

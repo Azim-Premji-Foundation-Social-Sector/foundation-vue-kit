@@ -6,9 +6,14 @@
  "field_order": [
   "section_break_branding",
   "app_name",
+  "organisation_name",
   "column_break_branding",
   "app_logo",
   "app_logo_dark",
+  "favicon",
+  "section_break_theme",
+  "default_theme",
+  "brand_color",
   "section_break_login",
   "login_page_style",
   "column_break_login",
@@ -29,6 +34,11 @@
    "label": "App Name"
   },
   {
+   "fieldname": "organisation_name",
+   "fieldtype": "Data",
+   "label": "Organisation Name"
+  },
+  {
    "fieldname": "column_break_branding",
    "fieldtype": "Column Break"
   },
@@ -42,6 +52,29 @@
    "fieldname": "app_logo_dark",
    "fieldtype": "Attach Image",
    "label": "App Logo (Dark)"
+  },
+  {
+   "fieldname": "favicon",
+   "fieldtype": "Attach Image",
+   "label": "Favicon"
+  },
+  {
+   "fieldname": "section_break_theme",
+   "fieldtype": "Section Break",
+   "label": "Theme"
+  },
+  {
+   "default": "Light",
+   "fieldname": "default_theme",
+   "fieldtype": "Select",
+   "label": "Default Theme",
+   "options": "Light\nDark\nSystem"
+  },
+  {
+   "default": "#1e4f9c",
+   "fieldname": "brand_color",
+   "fieldtype": "Color",
+   "label": "Brand Colour"
   },
   {
    "fieldname": "section_break_login",
@@ -80,7 +113,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 12:00:00",
+ "modified": "2026-12-20 12:00:00",
  "modified_by": "Administrator",
  "module": "Foundation Vue Kit",
  "name": "App Setting",

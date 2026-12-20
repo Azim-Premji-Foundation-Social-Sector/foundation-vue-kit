@@ -1,5 +1,6 @@
 {
  "actions": [],
+ "allow_import": 1,
  "autoname": "field:module_name",
  "creation": "2026-08-27 19:00:00",
  "doctype": "DocType",
@@ -14,6 +15,7 @@
   "sort_order",
   "color",
   "use_sidebar",
+  "workspace",
   "section_break_doctypes",
   "doctypes",
   "section_break_roles",
@@ -85,6 +87,12 @@
    "label": "Use Sidebar"
   },
   {
+   "fieldname": "workspace",
+   "fieldtype": "Link",
+   "label": "Workspace",
+   "options": "Workspace"
+  },
+  {
    "fieldname": "section_break_doctypes",
    "fieldtype": "Section Break",
    "label": "Sidebar DocTypes"
@@ -121,7 +129,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-05 12:00:00",
+ "modified": "2026-12-20 12:00:00",
  "modified_by": "Administrator",
  "module": "Foundation Vue Kit",
  "name": "App Module Setting",
@@ -133,22 +141,21 @@
    "delete": 1,
    "email": 1,
    "export": 1,
+   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
    "role": "System Manager",
    "share": 1,
-   "write": 1,
-   "import": 1
+   "write": 1
   }
  ],
  "row_format": "Dynamic",
+ "search_fields": "module_name,label",
+ "show_title_field_in_link": 1,
  "sort_field": "sort_order",
  "sort_order": "ASC",
  "states": [],
  "title_field": "label",
- "track_changes": 1,
- "show_title_field_in_link": 1,
- "search_fields": "module_name,label",
- "allow_import": 1
+ "track_changes": 1
 }

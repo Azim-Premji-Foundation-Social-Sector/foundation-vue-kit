@@ -2,6 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/* One brand colour (App Setting > Brand Colour, set on :root by branding.js);
+   the other shades are mixed from it so a site only picks one colour. */
+:root {
+  --brand: #1e4f9c;
+  --brand-hover: color-mix(in srgb, var(--brand) 86%, black);
+  --brand-soft: color-mix(in srgb, var(--brand) 10%, white);
+  --brand-soft-text: color-mix(in srgb, var(--brand) 85%, black);
+  accent-color: var(--brand);
+}
+[data-theme="dark"] {
+  --brand-soft: color-mix(in srgb, var(--brand) 28%, #171717);
+  --brand-soft-text: color-mix(in srgb, var(--brand) 45%, white);
+}
+
 body {
   margin: 0;
+}
+
+/* The top bar sits on the brand colour: its buttons and links turn white. The
+   menus they open are teleported to <body>, so they keep their normal colours. */
+.brand-bar {
+  background-color: var(--brand);
+  color: #fff;
+}
+.brand-bar button,
+.brand-bar a {
+  color: #fff !important;
+}
+.brand-bar button:hover,
+.brand-bar a:hover {
+  background-color: rgb(255 255 255 / 0.15) !important;
+}
+.brand-bar button:focus-visible,
+.brand-bar a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.brand-band {
+  background-color: var(--brand);
+}
+
+/* The page's one main action (Save, New, Log in) in the brand colour. */
+.btn-brand {
+  background-color: var(--brand) !important;
+  color: #fff !important;
+}
+.btn-brand:hover {
+  background-color: var(--brand-hover) !important;
+}
+.btn-brand:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }

@@ -35,6 +35,17 @@ export function findModuleByPagePath(path) {
 	);
 }
 
+export function findModuleByName(name) {
+	return (modulesResource.data || []).find((mod) => mod.name === name);
+}
+
+// Where a module opens: its workspace page when it has one, else Home
+// scrolled to its card.
+export function moduleHomeRoute(mod) {
+	if (mod?.workspace) return { name: "ModulePage", params: { moduleName: mod.name } };
+	return { name: "Home", query: { group: mod?.name || mod?.label } };
+}
+
 export function findModuleByDoctype(doctypeName) {
 	return flatModuleItems.value.find((item) => item.doctype_name === doctypeName);
 }

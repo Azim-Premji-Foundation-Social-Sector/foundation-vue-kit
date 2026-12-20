@@ -35,6 +35,7 @@
 				<Button
 					v-if="!loadError"
 					variant="solid"
+					class="btn-brand"
 					icon-left="lucide-save"
 					:loading="saving"
 					@click="save"
@@ -76,7 +77,7 @@
 					class="whitespace-nowrap border-b-2 px-3 py-2 text-base font-medium"
 					:class="
 						idx === activeTabIdx
-							? 'border-ink-gray-9 text-ink-gray-9'
+							? 'border-brand text-ink-gray-9'
 							: 'border-transparent text-ink-gray-5 hover:text-ink-gray-7'
 					"
 					@click="activeTabIdx = idx"
@@ -270,6 +271,7 @@ function loadValues(doc) {
 	for (const [key, value] of Object.entries(doc)) {
 		values[key] = Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : value;
 	}
+	syncLinkSnapshot();
 }
 
 if (existingDoc) {
@@ -372,7 +374,10 @@ function missingRequiredFields() {
 	});
 }
 
-const missingFields = ref([]);
+// Listed after a save attempt, then kept up to date as fields are filled, so
+// the box empties itself instead of waiting for the next Save.
+const showMissing = ref(false);
+const missingFields = computed(() => (showMissing.value ? missingRequiredFields() : []));
 
 function goToField(fieldname) {
 	const idx = tabs.value.findIndex((tab) =>
@@ -388,7 +393,7 @@ function goToField(fieldname) {
 }
 
 async function validationErrors() {
-	missingFields.value = missingRequiredFields();
+	showMissing.value = true;
 	if (missingFields.value.length) {
 		return [`Required: ${missingFields.value.map((f) => f.label || f.fieldname).join(", ")}`];
 	}
@@ -406,6 +411,83 @@ async function validationErrors() {
 		errors.push(...(await childTableErrors(table, values[table.fieldname], values)));
 	}
 	return errors;
+}
+
+// --- fetch_from -----------------------------------------------------------------
+// A field with fetch_from "customer.customer_name" copies that value from the
+// linked record when the Link changes, as desk does. Values arriving from the
+// server (load, save) are not "changes": the snapshot is reset in loadValues.
+const fetchFromFields = computed(() =>
+	fields.value.filter((f) => f.fetch_from && f.fetch_from.includes("."))
+);
+let linkSnapshot = {};
+function syncLinkSnapshot() {
+	linkSnapshot = {};
+	for (const f of fetchFromFields.value) {
+		const link = f.fetch_from.split(".")[0];
+		linkSnapshot[link] = values[link] ?? null;
+	}
+}
+
+async function runFetchFrom(link) {
+	const linkField = fields.value.find((f) => f.fieldname === link);
+	const targets = fetchFromFields.value.filter((f) => f.fetch_from.split(".")[0] === link);
+	if (!linkField?.options || !targets.length) return;
+	const value = values[link];
+	if (!value) {
+		// Desk clears fetched values with the link, except fetch_if_empty ones,
+		// which may hold what the user typed.
+		for (const t of targets) if (!t.fetch_if_empty) values[t.fieldname] = null;
+		return;
+	}
+	try {
+		const fetched = await call("frappe.client.get_value", {
+			doctype: linkField.options,
+			filters: value,
+			fieldname: JSON.stringify(targets.map((t) => t.fetch_from.split(".")[1])),
+		});
+		if (values[link] !== value) return; // the link changed again meanwhile
+		for (const t of targets) {
+			if (t.fetch_if_empty && values[t.fieldname]) continue;
+			values[t.fieldname] = fetched?.[t.fetch_from.split(".")[1]] ?? null;
+		}
+	} catch {
+		// No read access to the linked record: leave the fields as they are.
+	}
+}
+
+watch(
+	() => fetchFromFields.value.map((f) => values[f.fetch_from.split(".")[0]] ?? null),
+	() => {
+		for (const f of fetchFromFields.value) {
+			const link = f.fetch_from.split(".")[0];
+			const now = values[link] ?? null;
+			// First sight of this link (the meta arrived after the record): its
+			// current value is the starting point, not a change.
+			if (!(link in linkSnapshot)) {
+				linkSnapshot[link] = now;
+				continue;
+			}
+			if (now === linkSnapshot[link]) continue;
+			linkSnapshot[link] = now;
+			runFetchFrom(link);
+		}
+	}
+);
+
+// A server error names the field by its label ("... for field Phone"): open
+// that field's tab so the user sees what to fix. The longest matching label
+// wins, so "Library Books" beats "Library".
+function goToFieldInError(error) {
+	const text = [error?.messages, error?.message]
+		.flat()
+		.filter(Boolean)
+		.join(" ")
+		.replace(/<[^>]+>/g, "");
+	const match = fields.value
+		.filter((f) => f.label && text.includes(f.label))
+		.sort((a, b) => b.label.length - a.label.length)[0];
+	if (match) goToField(match.fieldname);
 }
 
 // --- Save -----------------------------------------------------------------------
@@ -440,6 +522,7 @@ async function save() {
 			const doc = { ...payload(), doctype };
 			if (isPromptNamed.value) doc.name = newDocName.value.trim();
 			const created = await call("frappe.client.insert", { doc });
+			showMissing.value = false;
 			markClean();
 			toast.success("Created");
 			router.replace({
@@ -447,11 +530,17 @@ async function save() {
 				params: { doctypeRoute: route.params.doctypeRoute, name: created.name },
 			});
 		} else {
-			await existingDoc.setValue.submit(payload());
+			// frappe.client.save (not the v2 PUT) so messages from Server Scripts
+			// and controllers (frappe.msgprint) reach the message handler, and the
+			// `modified` check refuses a save over someone else's newer edit.
+			await call("frappe.client.save", { doc: { ...payload(), doctype } });
+			await existingDoc.reload();
+			showMissing.value = false;
 			toast.success("Saved");
 		}
 	} catch (e) {
 		saveError.value = e;
+		goToFieldInError(e);
 		toast.error(
 			String(e?.messages?.[0] || e?.message || "Could not save").replace(/<[^>]+>/g, "")
 		);

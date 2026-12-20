@@ -1,5 +1,6 @@
 <template>
 	<Button
+		v-if="showButton"
 		variant="ghost"
 		icon="lucide-search"
 		:tooltip="`Search (${shortcutLabel})`"
@@ -94,17 +95,20 @@
 </template>
 
 <script setup>
+// The desktop header hides the icon, but the dialog stays mounted so Ctrl+K
+// still opens search on every page.
+defineProps({ showButton: { type: Boolean, default: true } });
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDebounceFn } from "@vueuse/core";
 import { Button, Dialog } from "frappe-ui";
 import LucideIcon from "@/components/LucideIcon.vue";
-import { searchQuery, searchResource } from "@/data/search";
+import { searchOpen, searchQuery, searchResource } from "@/data/search";
 import { flatModuleItems } from "@/data/modules";
 
 const router = useRouter();
 const inputRef = ref(null);
-const open = ref(false);
+const open = searchOpen;
 const query = searchQuery;
 const kbdClass =
 	"flex h-5 min-w-5 items-center justify-center rounded border border-outline-gray-2 bg-surface-gray-1 px-1";

@@ -2,9 +2,7 @@
 	<div
 		class="fixed inset-0 flex flex-col bg-surface-base pt-[env(safe-area-inset-top)] text-ink-gray-8"
 	>
-		<div
-			class="flex flex-shrink-0 items-center gap-1 border-b border-outline-gray-1 px-3 py-2"
-		>
+		<div class="brand-bar flex flex-shrink-0 items-center gap-1 px-3 py-2">
 			<Button
 				variant="ghost"
 				icon="lucide-menu"
@@ -25,7 +23,7 @@
 				class="h-7 w-7 flex-shrink-0 rounded-lg object-cover"
 				alt=""
 			/>
-			<h1 class="ml-1 min-w-0 flex-1 truncate text-base font-semibold text-ink-gray-9">
+			<h1 class="ml-1 min-w-0 flex-1 truncate text-base font-semibold text-white">
 				{{ canGoBack ? pageTitle : appName }}
 			</h1>
 			<AwesomeBar />
@@ -38,7 +36,7 @@
 			<ProfileMenu />
 		</div>
 
-		<main class="flex-1 overflow-y-auto px-4 py-4">
+		<main class="flex-1 overflow-y-auto px-5 py-4">
 			<slot />
 		</main>
 

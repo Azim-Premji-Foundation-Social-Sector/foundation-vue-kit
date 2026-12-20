@@ -7,10 +7,11 @@
 				<div
 					class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-900 text-base font-semibold text-white shadow-sm dark:bg-white dark:text-gray-900"
 				>
-					FK
+					<img v-if="appLogoLight" :src="appLogoLight" :alt="appName" class="h-full w-full rounded-[inherit] bg-white object-contain p-1.5" />
+					<template v-else>{{ appInitials }}</template>
 				</div>
 				<h1 class="mt-5 text-xl font-semibold text-gray-900 dark:text-gray-100">
-					Sign in to Foundation Vue Kit
+					Sign in to {{ appName }}
 				</h1>
 				<p class="mt-1.5 text-sm text-gray-500 dark:text-gray-400">{{ headline }}</p>
 			</div>
@@ -49,6 +50,7 @@
 				<ErrorMessage :message="form.loginResource.error" />
 				<Button
 					variant="solid"
+					class="btn-brand"
 					size="md"
 					type="submit"
 					:loading="form.loginResource.loading"
@@ -69,7 +71,7 @@
 				class="login-fade-in mt-6 text-center text-xs text-gray-400 dark:text-gray-600"
 				style="animation-delay: 150ms"
 			>
-				&copy; {{ new Date().getFullYear() }} Foundation Vue Kit
+				&copy; {{ new Date().getFullYear() }} {{ organisationName }}
 			</p>
 		</div>
 
@@ -82,6 +84,7 @@ import { ref, watch } from "vue";
 import { Button, ErrorMessage, FormControl } from "frappe-ui";
 import ForgotPasswordDialog from "@/components/ForgotPasswordDialog.vue";
 import { useLoginForm } from "@/composables/useLoginForm";
+import { appInitials, appLogoLight, appName, organisationName } from "@/data/branding";
 
 defineProps({
 	headline: { type: String, default: "Welcome back. Enter your details to continue." },
