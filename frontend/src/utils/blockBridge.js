@@ -6,6 +6,8 @@
 // ones. Every server call is passed to this page, which makes it with the user's
 // own session and permissions, exactly what the same script could do in Desk.
 
+import { activeModule } from "@/data/modules";
+
 // Runs inside the frame. Turned into source text, so it must not use anything
 // from this module: what it needs comes in through `config`.
 function frameBridge(config) {
@@ -337,6 +339,12 @@ function listLocation(doctype, filters) {
 	return { name: "DoctypeList", params: { doctypeRoute: slugOf(doctype) }, query };
 }
 
+// The module whose page holds the block, so a list opened in a new tab keeps its sidebar.
+function withModule(query) {
+	const mod = activeModule.value?.name;
+	return mod ? { ...query, module: mod } : query;
+}
+
 // Handles one request from a block's frame. `router` keeps navigation in the app.
 export async function handleBlockRequest(kind, data, router) {
 	if (kind === "fetch") {
@@ -420,7 +428,9 @@ export async function handleBlockRequest(kind, data, router) {
 			href = router.resolve({
 				name: "DoctypeList",
 				params: { doctypeRoute: doctypeSlug },
-				query: filters.length ? { filters: JSON.stringify(filters), filter_label: "Filtered" } : {},
+				query: withModule(
+					filters.length ? { filters: JSON.stringify(filters), filter_label: "Filtered" } : {}
+				),
 			}).href;
 		} else if (parts[0] === "srcdoc") {
 			href = "/app/" + parts.slice(1).join("/") + target.search;

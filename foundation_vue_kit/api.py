@@ -739,6 +739,31 @@ def listable_doctype(doctype):
 	return bool(frappe.has_permission(doctype, "read"))
 
 
+@frappe.whitelist(methods=["GET"])
+def resolve_doctype_route(route: str):
+	"""The DocType behind a Desk-style list address ("patient-registration"),
+	for a link to a list no sidebar here shows (a custom block's card, for one).
+	None unless the user may read it and the list page can open it."""
+	route = (route or "").strip().lower()
+	if not route or len(route) > 140:
+		return None
+	# Desk's slug is the name lower-cased with spaces as "-"; names are matched
+	# case-blind, and a name that has a "-" of its own is found by the scan.
+	doctype = frappe.db.get_value("DocType", {"name": route.replace("-", " ")}, "name")
+	if not doctype:
+		doctype = next(
+			(
+				name
+				for name in frappe.get_all("DocType", filters={"istable": 0, "issingle": 0}, pluck="name")
+				if name.lower().replace(" ", "-") == route
+			),
+			None,
+		)
+	if not listable_doctype(doctype):
+		return None
+	return {"doctype": doctype, "route": route}
+
+
 def sidebar_filters(raw):
 	"""A Desk sidebar link's filters as [[doctype, field, op, value]], or None."""
 	try:

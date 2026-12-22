@@ -155,15 +155,46 @@ router.beforeEach(async (to, from) => {
 			setActiveModule(item.module);
 		} else {
 			const entry = findSettingsEntryByRoute(to.params.doctypeRoute);
-			if (!entry || entry.is_single) return { name: "Home" };
-			to.meta.resolvedDoctype = entry.doctype;
-			setActiveModule(null);
+			if (entry && !entry.is_single) {
+				to.meta.resolvedDoctype = entry.doctype;
+				setActiveModule(null);
+			} else {
+				// A list no sidebar here shows, reached from a link (a custom block's
+				// card): opened here when the server says the user may read it.
+				const doctype = await resolveDoctypeRoute(to.params.doctypeRoute);
+				if (!doctype) return { name: "Home" };
+				to.meta.resolvedDoctype = doctype;
+				// Keep the sidebar the link came from (?module= when it opened a new tab).
+				const from = to.query.module ? findModuleByName(String(to.query.module)) : null;
+				if (from) setActiveModule(from);
+			}
 		}
 	} else {
 		setActiveModule(findModuleByPagePath(to.path) || null);
 	}
 	return true;
 });
+
+const resolvedRoutes = new Map();
+
+// The doctype behind a list address the modules don't list, or null. Remembered
+// per address, so going back and forth doesn't ask the server again.
+async function resolveDoctypeRoute(route) {
+	if (!resolvedRoutes.has(route)) {
+		try {
+			const res = await fetch(
+				`/api/method/foundation_vue_kit.api.resolve_doctype_route?route=${encodeURIComponent(route)}`,
+				{ headers: { Accept: "application/json" }, credentials: "same-origin" }
+			);
+			// Not remembered when it failed (offline, a server error): it may work next time.
+			if (!res.ok) return null;
+			resolvedRoutes.set(route, (await res.json()).message?.doctype || null);
+		} catch {
+			return null;
+		}
+	}
+	return resolvedRoutes.get(route);
+}
 
 // A Desk sidebar's page here: its own module, or its part of a Desk folder
 // (the folder's workspace for that sidebar). Unknown names land on Home.
