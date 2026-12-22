@@ -1,10 +1,10 @@
 <template>
 	<AppLayout no-sidebar>
 		<!-- The band continues the brand-coloured top bar, edge to edge; the apps
-    card overlaps it, on a light page. -->
+    card sits below it, kept narrow so a few apps don't leave it looking empty. -->
 		<div class="-mx-5 -mt-4 min-h-[calc(100%+1rem)] bg-page pb-8 sm:-mx-6">
-			<div class="brand-band px-5 pb-20 pt-8 sm:px-6">
-				<div class="mx-auto max-w-5xl">
+			<div class="brand-band px-5 pb-8 pt-8 sm:px-6">
+				<div class="mx-auto max-w-3xl">
 					<h1 class="text-2xl font-semibold leading-tight text-white sm:text-[1.75rem]">
 						{{ greeting }}
 					</h1>
@@ -13,17 +13,17 @@
 			</div>
 
 			<section
-				class="relative mx-4 -mt-12 max-w-5xl rounded-2xl border border-outline-gray-1 bg-surface-base px-5 py-6 shadow-sm sm:mx-6 sm:px-8 sm:py-7 lg:mx-auto"
+				class="mx-4 mt-6 max-w-3xl rounded-2xl border border-outline-gray-1 bg-surface-base px-5 py-6 shadow-sm sm:mx-6 sm:px-8 sm:py-7 lg:mx-auto"
 				aria-labelledby="apps-heading"
 			>
 				<h2 id="apps-heading" class="mb-5 text-base font-semibold text-ink-gray-8">Apps</h2>
 
 				<div
 					v-if="modulesResource.loading && !modulesResource.data"
-					class="grid grid-cols-3 gap-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7"
+					class="grid grid-cols-3 gap-6 sm:grid-cols-4"
 				>
 					<div v-for="i in 4" :key="i" class="flex flex-col items-center gap-2.5">
-						<Skeleton class="h-16 w-16 rounded-2xl" />
+						<Skeleton class="h-[4.5rem] w-[4.5rem] rounded-2xl" />
 						<Skeleton class="h-3 w-16 rounded-3" />
 					</div>
 				</div>
@@ -34,7 +34,7 @@
 					Nothing to open yet. Modules appear here once they have a workspace or forms in Desk
 					that you can open.
 				</div>
-				<div v-else class="grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7">
+				<div v-else class="grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4">
 					<button
 						v-for="mod in modules"
 						:key="mod.key"
@@ -43,7 +43,7 @@
 						@click="openModule(mod)"
 					>
 						<span
-							class="flex h-16 w-16 items-center justify-center rounded-2xl transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
+							class="flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-2xl transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
 							:class="mod.image ? '' : mod.look.soft"
 						>
 							<img v-if="mod.image" :src="mod.image" alt="" class="h-full w-full rounded-2xl object-cover" />

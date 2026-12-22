@@ -1,3 +1,5 @@
+// First: every request from here on goes through offline mode's fetch wrapper.
+import "./data/offline/install";
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import { FrappeUI, setConfig, toast } from "frappe-ui";

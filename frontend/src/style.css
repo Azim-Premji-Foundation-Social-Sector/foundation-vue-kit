@@ -83,6 +83,12 @@ body {
   flex-direction: column;
   gap: 1rem;
 }
+/* A small icon box tinted in its section's tone (--tone, set per section on
+   the workspace page); mixed with the surface so it also works in dark mode. */
+.tone-chip {
+  color: var(--tone, var(--brand));
+  background-color: color-mix(in srgb, var(--tone, var(--brand)) 13%, var(--surface-base));
+}
 .ws-nums,
 .ws-links,
 .ws-wide,
@@ -104,4 +110,11 @@ body {
   .ws-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ws-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ws-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* The open page in the sidebar takes the brand colour (frappe-ui marks it with
+   data-state="active"), so it stands out from the rest of the list. */
+[data-slot="sidebar-item"][data-state="active"] {
+  color: var(--brand);
+  font-weight: 500;
 }

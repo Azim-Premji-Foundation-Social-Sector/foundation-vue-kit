@@ -26,6 +26,7 @@
 			<h1 class="ml-1 min-w-0 flex-1 truncate text-base font-semibold text-white">
 				{{ canGoBack ? pageTitle : appName }}
 			</h1>
+			<SyncStatus />
 			<AwesomeBar />
 			<NewDocMenu />
 			<Button
@@ -62,6 +63,7 @@ import { useRoute, useRouter } from "vue-router";
 import { Button } from "frappe-ui";
 import AppSidebar from "@/components/AppSidebar.vue";
 import AwesomeBar from "@/components/AwesomeBar.vue";
+import SyncStatus from "@/components/SyncStatus.vue";
 import NewDocMenu from "@/components/NewDocMenu.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
 import { appLogo, appName } from "@/data/branding";

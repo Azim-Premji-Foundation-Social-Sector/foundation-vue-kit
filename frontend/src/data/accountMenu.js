@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { session, logoutResource } from "@/data/session";
+import { session, logoutResource, confirmUnsyncedLoss } from "@/data/session";
 import { settingsEntriesResource } from "@/data/settingsEntries";
 
 // The account menu shared by the top bar's ProfileMenu and the sidebar header,
@@ -59,7 +59,7 @@ export function useAccountMenu(router) {
 				{
 					label: "Logout",
 					icon: "lucide-log-out",
-					onClick: () => logoutResource.submit().catch(() => {}),
+					onClick: () => confirmUnsyncedLoss() && logoutResource.submit().catch(() => {}),
 				},
 			],
 		},

@@ -79,7 +79,10 @@ app_license = "mit"
 # The Vue app is served from the site root, landing on /home. Its other
 # client-side routes (/login, /<doctype>, ...) are claimed by SpaPage; the bare
 # root goes to /home.
-page_renderer = ["foundation_vue_kit.spa.SpaPage"]
+page_renderer = ["foundation_vue_kit.sw.ServiceWorkerRenderer", "foundation_vue_kit.spa.SpaPage"]
+
+# Offline mode keeps one row per record a device sends (Kit Offline Sync).
+scheduler_events = {"daily": ["foundation_vue_kit.offline.clear_old_sync_logs"]}
 website_redirects = [{"source": "/", "target": "/home"}]
 
 # Generators

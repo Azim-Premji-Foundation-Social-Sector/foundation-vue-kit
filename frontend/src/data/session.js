@@ -1,5 +1,7 @@
 import { reactive } from "vue";
 import { createResource, setConfig, frappeRequest } from "frappe-ui";
+import { offlineState } from "@/data/offline/state";
+import { clearOfflineData, startOfflineSync } from "@/data/offline/sync";
 
 // Set here, at the first point of use: userResource below fetches while this
 // module is still being imported, before main.js runs any statement of its own.
@@ -23,7 +25,12 @@ export const userResource = createResource({
 	},
 	onSuccess(user) {
 		session.user = user || null;
-		if (user) userInfoResource.reload().catch(() => {});
+		if (user) {
+			userInfoResource.reload().catch(() => {});
+			// Download this user's data for offline use and send anything saved
+			// offline. (Offline, this answer comes from the device's last one.)
+			startOfflineSync(user);
+		}
 	},
 });
 
@@ -56,10 +63,23 @@ export const loginResource = createResource({
 	},
 });
 
+// Logging out wipes this device's offline copy, so changes saved offline that
+// haven't reached the server would be lost for good: asked first.
+export function confirmUnsyncedLoss() {
+	const count = offlineState.pending + offlineState.errors + offlineState.conflicts;
+	if (!count) return true;
+	return window.confirm(
+		count === 1
+			? "1 change saved on this device hasn't synced yet. Logging out deletes it. Log out anyway?"
+			: `${count} changes saved on this device haven't synced yet. Logging out deletes them. Log out anyway?`
+	);
+}
+
 export const logoutResource = createResource({
 	url: "logout",
-	onSuccess() {
+	async onSuccess() {
 		session.user = null;
+		await clearOfflineData();
 		window.location.reload();
 	},
 });

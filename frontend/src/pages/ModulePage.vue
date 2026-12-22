@@ -66,13 +66,19 @@
     the full width, so no row ends in a gap; two short sections share a row. -->
 		<div v-else-if="page" class="ws-grid">
 			<section
-				v-for="section in sections"
+				v-for="(section, si) in sections"
 				:key="section.key"
 				class="min-w-0"
 				:class="section.half ? 'ws-half' : 'ws-full'"
+				:style="{ '--tone': sectionTone(si) }"
 			>
-				<h2 v-if="section.title" class="mb-2.5 truncate text-base font-semibold text-ink-gray-8" :title="section.title">
-					{{ section.title }}
+				<h2
+					v-if="section.title"
+					class="mb-2.5 flex items-center gap-2 text-base font-semibold text-ink-gray-8"
+					:title="section.title"
+				>
+					<span class="size-2 flex-shrink-0 rounded-full bg-[var(--tone)]" aria-hidden="true" />
+					<span class="min-w-0 truncate">{{ section.title }}</span>
 				</h2>
 				<div>
 					<template v-for="run in section.runs" :key="run.key">
@@ -94,39 +100,46 @@
 										editing
 											? 'border-dashed border-outline-gray-3'
 											: card.route
-											? 'border-outline-gray-1 transition-[border-color,background-color] duration-150 hover:border-brand-line hover:bg-brand-tint active:bg-brand-tint-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3'
+											? 'border-outline-gray-1 transition-[border-color,box-shadow] duration-150 hover:border-brand-line hover:shadow-md active:bg-brand-tint focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3'
 											: 'border-outline-gray-1'
 									"
 								>
-									<span class="flex items-start gap-2">
-										<!-- The colour set on the Number Card in Desk, as a small marker. -->
-										<span
-											v-if="card.color"
-											class="mt-[0.4rem] size-2 flex-shrink-0 rounded-full"
-											:style="{ backgroundColor: card.color }"
-											aria-hidden="true"
-										/>
+									<!-- Label on the left, the icon on the right; the icon is tinted in the
+              colour set on the Number Card in Desk, else the section's tone. -->
+									<span class="flex items-start justify-between gap-3">
 										<!-- Long labels wrap to two lines, then the rest shows on hover. -->
 										<span
-											class="line-clamp-2 min-w-0 flex-1 text-sm leading-5 text-ink-gray-6"
+											class="line-clamp-2 min-w-0 flex-1 pt-1.5 text-sm leading-5 text-ink-gray-6"
 											:class="editing && 'pr-7'"
 											:title="card.label"
 										>
 											{{ card.label }}
 										</span>
 										<span
-											v-if="card.route && !editing"
-											class="lucide-arrow-up-right mt-0.5 size-4 flex-shrink-0 text-ink-gray-4 opacity-0 transition-opacity duration-150 group-hover/stat:opacity-100 group-focus-visible/stat:opacity-100"
+											v-if="!editing"
+											class="tone-chip flex size-9 flex-shrink-0 items-center justify-center rounded-full"
+											:style="card.color ? { '--tone': card.color } : null"
 											aria-hidden="true"
-										/>
+										>
+											<LucideIcon :name="cardIcon(card)" fallback="hash" class="size-[1.1rem]" />
+										</span>
 									</span>
-									<span class="mt-auto pt-3 text-[1.75rem] font-semibold leading-none tabular-nums text-ink-gray-9">
-										{{ formatNumber(card.value) }}
+									<span class="mt-auto flex items-end justify-between gap-3 pt-3">
+										<span class="text-[1.75rem] font-semibold leading-none tabular-nums text-ink-gray-9">
+											{{ formatNumber(card.value) }}
+										</span>
+										<span
+											v-if="card.route && !editing"
+											class="flex flex-shrink-0 items-center gap-0.5 text-sm text-brand group-hover/stat:underline"
+										>
+											Open list
+											<span class="lucide-chevron-right size-3.5" aria-hidden="true" />
+										</span>
 									</span>
 									<!-- Desk's comparison, only on cards set to show it. -->
 									<span
-										v-if="card.stats"
-										class="mt-1.5 text-xs tabular-nums"
+										v-if="card.stats && card.stats.change"
+										class="mt-1.5 text-xs font-medium tabular-nums"
 										:class="
 											card.stats.change > 0
 												? 'text-ink-green-6'
@@ -224,18 +237,25 @@
 
 						<div v-else-if="run.type === 'card'" class="ws-links">
 							<div
-								v-for="card in run.items"
+								v-for="(card, ci) in run.items"
 								:key="card.label"
 								class="min-w-0 rounded-xl border border-outline-gray-1 bg-surface-base px-4 pb-3 pt-3.5 shadow-sm"
+								:style="{ '--tone': sectionTone(ci) }"
 							>
-								<h3 class="mb-1 truncate text-sm font-semibold text-ink-gray-9" :title="card.label">{{ card.label }}</h3>
+								<h3 class="mb-1 truncate text-sm font-semibold text-brand" :title="card.label">{{ card.label }}</h3>
 								<router-link
 									v-for="link in card.links"
 									:key="link.route"
 									:to="{ name: 'DoctypeList', params: { doctypeRoute: link.route } }"
-									class="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-base text-ink-gray-7 transition-colors duration-150 hover:bg-brand-tint hover:text-brand"
+									class="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-base text-ink-gray-7 transition-colors duration-150 hover:bg-brand-tint hover:text-brand"
 								>
-									<span class="min-w-0 truncate" :title="link.label">{{ link.label }}</span>
+									<span class="tone-chip flex size-6 flex-shrink-0 items-center justify-center rounded-md" aria-hidden="true">
+										<LucideIcon :name="cardIcon(link, 'file-text')" fallback="file-text" class="size-3.5" />
+									</span>
+									<span class="min-w-0 flex-1 truncate" :title="link.label">{{ link.label }}</span>
+									<span v-if="link.count != null" class="flex-shrink-0 text-sm tabular-nums text-ink-gray-5">
+										{{ formatNumber(link.count) }}
+									</span>
 									<span class="lucide-chevron-right size-4 flex-shrink-0 text-ink-gray-4" aria-hidden="true" />
 								</router-link>
 							</div>
@@ -299,6 +319,7 @@ import { Badge, Button, Dialog, ErrorMessage, Skeleton, call, toast, useCall } f
 import AddNumberCardDialog from "@/components/AddNumberCardDialog.vue";
 import CustomBlockFrame from "@/components/CustomBlockFrame.vue";
 import AppLayout from "@/layouts/AppLayout.vue";
+import LucideIcon from "@/components/LucideIcon.vue";
 import { findModuleByName } from "@/data/modules";
 import { setPageTitle } from "@/data/pageTitle";
 
@@ -371,6 +392,33 @@ const title = computed(
 		props.moduleName
 );
 
+
+// Sections take these tones in turn, so neighbouring sections are easy to tell
+// apart; a fixed set, the same on every site whatever its brand colour.
+const SECTION_TONES = ["#2563eb", "#15803d", "#b45309", "#0f766e", "#be123c"];
+function sectionTone(index) {
+	return SECTION_TONES[index % SECTION_TONES.length];
+}
+
+// The DocType's own icon from Desk when it has one; otherwise a guess from the
+// card's words, so cards still differ when Desk sets no icons.
+const ICON_WORDS = [
+	[/visit/i, "footprints"],
+	[/referr/i, "route"],
+	[/death|died/i, "heart-crack"],
+	[/pregnan|anc|mother|child|birth|deliver/i, "baby"],
+	[/member|people|person|patient|staff|user/i, "users"],
+	[/household|house|home|family/i, "house"],
+	[/village|location|area|district/i, "map-pin"],
+	[/follow|due|pending|overdue/i, "clock"],
+	[/ncd|health|clinic|hospital|medic/i, "stethoscope"],
+	[/budget|amount|payment|fund|expense/i, "wallet"],
+];
+function cardIcon(item, fallback = "hash") {
+	if (item.icon) return item.icon;
+	const hit = ICON_WORDS.find(([re]) => re.test(item.label || ""));
+	return hit ? hit[1] : fallback;
+}
 
 function cardRoute(card) {
 	return {

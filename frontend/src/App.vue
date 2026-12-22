@@ -24,6 +24,7 @@
 				:key="route.meta.remountOnParamChange ? route.fullPath : route.name"
 			/>
 		</router-view>
+		<OfflineSupport />
 	</FrappeUIProvider>
 </template>
 
@@ -31,6 +32,7 @@
 import { onErrorCaptured, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Button, FrappeUIProvider } from "frappe-ui";
+import OfflineSupport from "@/components/OfflineSupport.vue";
 import "@/data/session";
 import "@/data/theme";
 // Loaded on every page, the login page included: it sets the tab title, favicon and default theme.

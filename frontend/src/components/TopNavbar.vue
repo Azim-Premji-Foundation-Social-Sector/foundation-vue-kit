@@ -17,6 +17,7 @@
 		</router-link>
 
 		<div class="ml-auto flex flex-shrink-0 items-center gap-1.5">
+			<SyncStatus />
 			<AwesomeBar :show-button="false" />
 			<NewDocMenu />
 			<Button
@@ -38,6 +39,7 @@
 <script setup>
 import { Button } from "frappe-ui";
 import AwesomeBar from "@/components/AwesomeBar.vue";
+import SyncStatus from "@/components/SyncStatus.vue";
 import NewDocMenu from "@/components/NewDocMenu.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
 import { appInitials, appLogoLight, appName } from "@/data/branding";

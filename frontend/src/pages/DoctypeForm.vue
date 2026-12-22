@@ -16,16 +16,23 @@
 					<!-- The ID is what links and conversations refer to: click to copy.
           Not repeated when the record has no title of its own. -->
 					<Button
-						v-if="!isNew && name && recordTitle !== name"
+						v-if="!isNew && name && !isTempName(name) && recordTitle !== name"
 						variant="subtle"
 						icon-right="lucide-copy"
-						class="font-mono"
+						class="font-mono !bg-brand-tint !text-brand hover:!bg-brand-tint-strong"
 						tooltip="Copy record ID"
 						@click="copyRecordId"
 					>
 						{{ name }}
 					</Button>
-					<Badge v-else-if="isNew" label="New" />
+					<Badge v-else-if="isNew || isTempName(name)" label="New" />
+					<!-- Saved, but only on this device so far (offline mode). -->
+					<Badge
+						v-if="!isDirty && values.__offline"
+						theme="blue"
+						label="Not synced"
+						title="Saved on this device. It syncs when you're online."
+					/>
 					<Badge v-if="isDirty" theme="amber" label="Not Saved" />
 				</div>
 			</template>
@@ -236,6 +243,8 @@ import { useClientScripts } from "@/data/clientScripts";
 import { linkTitle, ensureTitlesForRows } from "@/data/linkTitles";
 import { setPageTitle } from "@/data/pageTitle";
 import { session } from "@/data/session";
+import { offlineState } from "@/data/offline/state";
+import { getRecord, isTempName } from "@/data/offline/store";
 import { childTableErrors } from "@/utils/childRows";
 import { defaultValues } from "@/utils/defaults";
 import { evaluateDependsOn } from "@/utils/dependsOn";
@@ -372,7 +381,7 @@ watch(
 const recordTitle = computed(() => {
 	const field = titleFieldDef.value;
 	const value = field && values[field.fieldname];
-	if (!value) return name;
+	if (!value) return isTempName(name) ? `New ${doctype}` : name;
 	return field.fieldtype === "Link" ? linkTitle(field.options, value) : value;
 });
 watchEffect(() => setPageTitle(isNew ? `New ${doctype}` : recordTitle.value));
@@ -703,6 +712,7 @@ const saveError = ref(null);
 // The values to send: child rows lose the grid's temporary row keys.
 function payload() {
 	const doc = JSON.parse(JSON.stringify(values));
+	delete doc.__offline;
 	// Every table, hidden ones included: their rows go to the server too.
 	const allTables = (metaResource.data?.fields || []).filter((f) => f.fieldtype === "Table");
 	for (const table of allTables) {
@@ -714,6 +724,39 @@ function payload() {
 	}
 	return doc;
 }
+
+const SAVED_OFFLINE = "Saved on this device. It will sync when you're online.";
+
+// A record saved offline gets its real ID when it syncs: the form moves to it.
+// With unsaved changes it stays, and the next save goes to the real record.
+watch(
+	() => (name ? offlineState.renamed[name] : null),
+	async (realName) => {
+		if (!realName) return;
+		if (!isDirty.value) {
+			router.replace({
+				name: "DoctypeForm",
+				params: { doctypeRoute: route.params.doctypeRoute, name: realName },
+			});
+			return;
+		}
+		const record = await getRecord(doctype, realName);
+		values.name = realName;
+		if (record?.modified) values.modified = record.modified;
+	},
+	{ immediate: true }
+);
+
+// An offline edit to this record just synced: show the server's copy, which
+// drops the "Not synced" mark.
+watch(
+	() => offlineState.syncing,
+	async (syncing) => {
+		if (syncing || isNew || !values.__offline || isDirty.value || isTempName(name)) return;
+		const record = await getRecord(doctype, name);
+		if (record && !record.__offline) existingDoc?.reload();
+	}
+);
 
 // Resolves true once saved (frm.save() in a form script waits on it).
 async function save(andNew = false) {
@@ -743,8 +786,9 @@ async function save(andNew = false) {
 			loadValues(created);
 			markClean();
 			await scripts.afterSave();
+			if (created.__offline) toast.success(SAVED_OFFLINE);
 			if (andNew) {
-				toast.success(`Created ${created.name}`);
+				if (!created.__offline) toast.success(`Created ${created.name}`);
 				// A changed query gives a new address, so the form remounts blank.
 				router.replace({
 					name: "DoctypeNew",
@@ -752,7 +796,7 @@ async function save(andNew = false) {
 					query: { ...route.query, _: Date.now() },
 				});
 			} else {
-				toast.success("Created");
+				if (!created.__offline) toast.success("Created");
 				router.replace({
 					name: "DoctypeForm",
 					params: { doctypeRoute: route.params.doctypeRoute, name: created.name },
@@ -762,11 +806,21 @@ async function save(andNew = false) {
 			// frappe.client.save (not the v2 PUT) so messages from Server Scripts
 			// and controllers (frappe.msgprint) reach the message handler, and the
 			// `modified` check refuses a save over someone else's newer edit.
-			await call("frappe.client.save", { doc: { ...payload(), doctype } });
+			const saved = await call("frappe.client.save", { doc: { ...payload(), doctype } });
 			await scripts.afterSave();
+			// Saved under its real ID after it synced while open (see below).
+			if (values.name && values.name !== name) {
+				markClean();
+				toast.success(saved?.__offline ? SAVED_OFFLINE : "Saved");
+				router.replace({
+					name: "DoctypeForm",
+					params: { doctypeRoute: route.params.doctypeRoute, name: values.name },
+				});
+				return true;
+			}
 			await existingDoc.reload();
 			showMissing.value = false;
-			toast.success("Saved");
+			toast.success(saved?.__offline ? SAVED_OFFLINE : "Saved");
 		}
 		return true;
 	} catch (e) {

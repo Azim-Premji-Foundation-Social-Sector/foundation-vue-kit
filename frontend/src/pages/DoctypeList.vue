@@ -149,7 +149,7 @@
 			<template v-else>
 				<div class="hidden overflow-x-auto sm:block">
 					<table class="w-full text-left text-base">
-						<thead class="bg-brand-tint text-sm text-ink-gray-6">
+						<thead class="bg-brand-tint text-sm text-brand">
 							<tr>
 								<th class="w-10 px-3 py-2">
 									<Checkbox
@@ -172,7 +172,8 @@
 							<tr
 								v-for="row in allRows"
 								:key="row.name"
-								class="cursor-pointer border-t border-outline-gray-1 transition-colors hover:bg-brand-tint"
+								class="cursor-pointer border-t border-outline-gray-1 transition-colors"
+								:class="selectedNames.includes(row.name) ? 'bg-brand-tint-strong' : 'hover:bg-brand-tint'"
 								@click="goToRow(row.name)"
 							>
 								<td class="px-3 py-2" @click.stop>
@@ -197,19 +198,22 @@
 											: String(formatValue(row[col.fieldname], col) ?? '')
 									"
 								>
-									<router-link
-										v-if="col.fieldname === 'name'"
-										:to="rowRoute(row.name)"
-										class="font-medium text-brand hover:underline"
-										@click.stop
-									>
-										{{ row.name }}
-									</router-link>
+									<template v-if="col.fieldname === 'name'">
+										<router-link
+											:to="rowRoute(row.name)"
+											class="font-medium text-brand hover:underline"
+											@click.stop
+										>
+											{{ shownName(row.name) }}
+										</router-link>
+										<!-- Saved on this device, not on the server yet (offline mode). -->
+										<Badge v-if="row.__offline" class="ml-1.5" theme="blue" label="Not synced" />
+									</template>
 									<!-- A status-like choice as a coloured pill, so rows scan at a glance. -->
 									<Badge
 										v-else-if="col.fieldtype === 'Select' && row[col.fieldname]"
 										:label="String(row[col.fieldname])"
-										:theme="statusTheme(row[col.fieldname])"
+										:theme="optionTheme(row[col.fieldname], col)"
 									/>
 									<template v-else>{{
 										formatValue(row[col.fieldname], col)
@@ -232,20 +236,21 @@
 							<!-- A brand-tinted band with the ID and status, so each card's start is easy to spot. -->
 							<span class="flex items-center gap-2 border-b border-outline-gray-1 bg-brand-tint px-4 py-2 group-active:bg-brand-tint-strong">
 								<span class="min-w-0 truncate font-mono text-xs font-medium text-brand">
-									{{ row.name }}
+									{{ shownName(row.name) }}
 								</span>
 								<span class="ml-auto flex flex-shrink-0 items-center gap-1.5">
+									<Badge v-if="row.__offline" theme="blue" label="Not synced" />
 									<Badge
 										v-if="statusColumn && row[statusColumn.fieldname]"
 										:label="String(row[statusColumn.fieldname])"
-										:theme="statusTheme(row[statusColumn.fieldname])"
+										:theme="optionTheme(row[statusColumn.fieldname], statusColumn)"
 									/>
 									<span class="lucide-chevron-right size-4 text-brand" aria-hidden="true" />
 								</span>
 							</span>
 							<span class="block px-4 pb-3 pt-2.5">
 							<span
-								v-if="rowTitle(row) !== row.name"
+								v-if="rowTitle(row) !== shownName(row.name)"
 								class="mb-2 block truncate text-base font-semibold text-ink-gray-9"
 								:title="String(rowTitle(row))"
 							>
@@ -317,12 +322,13 @@ import {
 } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
-import { statusTheme } from "@/utils/statusTheme";
+import { optionTheme } from "@/utils/statusTheme";
 import { useMeta, useListFields, useFormFields } from "@/data/useMeta";
 import { findModuleByRoute } from "@/data/modules";
 import { findSettingsEntryByRoute } from "@/data/settingsEntries";
 import { linkTitle, isTitledLink, ensureTitlesForRows } from "@/data/linkTitles";
 import { setPageTitle } from "@/data/pageTitle";
+import { isTempName } from "@/data/offline/store";
 
 const props = defineProps({
 	doctype: { type: String, required: true },
@@ -601,9 +607,13 @@ const phoneColumns = computed(() =>
 		.filter((c) => c !== statusColumn.value && c.fieldname !== titleColumn.value?.fieldname)
 		.slice(0, 6)
 );
+// A record saved offline has a temporary name until it syncs: shown as "New".
+function shownName(name) {
+	return isTempName(name) ? "New" : name;
+}
 function rowTitle(row) {
 	const col = titleColumn.value;
-	if (!col || row[col.fieldname] == null || row[col.fieldname] === "") return row.name;
+	if (!col || row[col.fieldname] == null || row[col.fieldname] === "") return shownName(row.name);
 	return formatValue(row[col.fieldname], col);
 }
 

@@ -26,3 +26,18 @@ const LOOKUP = new Map(
 export function statusTheme(value) {
 	return LOOKUP.get(String(value ?? "").trim().toLowerCase()) || "gray";
 }
+
+// A Select field's value as a pill colour: words with a meaning keep it; any
+// other option gets blue or violet by its place in the field's options, so the
+// same value always shows the same colour without implying good or bad.
+const PLAIN_THEMES = ["blue", "violet"];
+export function optionTheme(value, field) {
+	const theme = statusTheme(value);
+	if (theme !== "gray") return theme;
+	const options = String(field?.options || "")
+		.split("\n")
+		.map((o) => o.trim())
+		.filter(Boolean);
+	const index = options.indexOf(String(value ?? "").trim());
+	return index < 0 ? "gray" : PLAIN_THEMES[index % PLAIN_THEMES.length];
+}

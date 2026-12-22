@@ -9,7 +9,7 @@
 		>
 			<h3
 				v-if="section.label"
-				class="text-base font-medium text-ink-gray-8"
+				class="border-b border-brand-tint-strong pb-2 text-base font-semibold text-brand"
 				:class="section.description ? 'mb-1' : 'mb-3'"
 			>
 				{{ section.label }}

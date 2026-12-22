@@ -795,6 +795,13 @@ STATS_PERIODS = {
 }
 
 
+def doctype_icon(doctype):
+	"""The icon set on the DocType in Desk, for its number card; None when unset."""
+	if not doctype or not frappe.db.exists("DocType", doctype):
+		return None
+	return frappe.get_meta(doctype).icon or None
+
+
 def number_card_stats(card_name, value):
 	"""Desk's "↗ 1% since yesterday" for a card that turns it on, else None."""
 	card = frappe.get_cached_doc("Number Card", card_name)
@@ -997,6 +1004,7 @@ def get_module_page(module: str, workspace: str | None = None):
 				"label": label,
 				"value": value,
 				"color": card.color or None,
+				"icon": doctype_icon(card.document_type) if (card.type or "Document Type") == "Document Type" else None,
 				"route": route,
 				"filters": filters,
 				"stats": number_card_stats(row.number_card_name, value),
@@ -1030,7 +1038,19 @@ def get_module_page(module: str, workspace: str | None = None):
 
 	link_cards = {c["label"]: c for c in workspace_cards(workspace, mod["icon"])}
 	cards = [
-		{"label": label, "links": [{"label": l["label"], "route": l["route"]} for l in link_cards[label]["links"]]}
+		{
+			"label": label,
+			"links": [
+				{
+					"label": l["label"],
+					"route": l["route"],
+					"icon": doctype_icon(l["doctype_name"]),
+					# Only the records this user can open, as on the number cards.
+					"count": shortcut_count(l["doctype_name"], None),
+				}
+				for l in link_cards[label]["links"]
+			],
+		}
 		for label in order["card"]
 		if label in link_cards
 	]

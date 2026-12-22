@@ -25,7 +25,7 @@
 						/>
 						<span class="min-w-0 flex-1 truncate text-base font-medium text-ink-gray-8">{{ card.label }}</span>
 						<span
-							class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-sm font-medium tabular-nums text-ink-gray-7"
+							class="rounded-full bg-brand-tint-strong px-2 py-0.5 text-sm font-semibold tabular-nums text-brand"
 						>
 							{{ card.count }}
 						</span>
@@ -43,7 +43,7 @@
 					<router-link
 						v-if="card.new_field && card.route"
 						:to="newRoute(card)"
-						class="flex size-8 flex-shrink-0 items-center justify-center rounded-md text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+						class="flex size-8 flex-shrink-0 items-center justify-center rounded-md text-brand hover:bg-brand-tint"
 						:aria-label="`New ${card.label} for ${name}`"
 						:title="`New ${card.label}`"
 					>

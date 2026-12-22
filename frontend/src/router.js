@@ -22,6 +22,11 @@ const routes = [
 		component: () => import("@/pages/Home.vue"),
 	},
 	{
+		path: "/outbox",
+		name: "Outbox",
+		component: () => import("@/pages/Outbox.vue"),
+	},
+	{
 		path: "/app-settings",
 		name: "AppSettings",
 		component: () => import("@/pages/AppSettingsPage.vue"),
