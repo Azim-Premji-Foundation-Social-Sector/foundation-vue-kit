@@ -202,13 +202,23 @@
 
 						<!-- Shortcuts sit in the same grid as the cards, as in Desk. -->
 						<div v-else-if="run.type === 'shortcut'" class="ws-shortcuts">
-							<router-link
+							<!-- A URL shortcut (e.g. a Web Page) is a plain link: other sites in a new tab. -->
+							<component
+								:is="shortcut.url ? 'a' : 'router-link'"
 								v-for="shortcut in run.items"
 								:key="shortcut.label"
-								:to="
-									shortcut.new
-										? { name: 'DoctypeNew', params: { doctypeRoute: shortcut.route } }
-										: { name: 'DoctypeList', params: { doctypeRoute: shortcut.route } }
+								v-bind="
+									shortcut.url
+										? {
+												href: shortcut.url,
+												target: shortcut.external ? '_blank' : undefined,
+												rel: shortcut.external ? 'noopener noreferrer' : undefined,
+										  }
+										: {
+												to: shortcut.new
+													? { name: 'DoctypeNew', params: { doctypeRoute: shortcut.route } }
+													: { name: 'DoctypeList', params: { doctypeRoute: shortcut.route } },
+										  }
 								"
 								class="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-outline-gray-1 bg-surface-base px-3.5 text-base font-medium text-ink-gray-8 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-brand-line hover:shadow-md"
 							>
@@ -220,7 +230,7 @@
 									:label="shortcut.count_label"
 								/>
 								<span v-else class="lucide-arrow-up-right size-4 flex-shrink-0 text-ink-gray-4" aria-hidden="true" />
-							</router-link>
+							</component>
 						</div>
 
 						<div v-else-if="run.type === 'card'" class="ws-links">

@@ -956,6 +956,17 @@ def shortcut_count(doctype, stats_filter):
 	return rows[0]["result"] if rows else 0
 
 
+def shortcut_url(row):
+	"""A URL shortcut's address when it is a page on this site ("/route") or an
+	http(s) link; anything else (javascript:, "//host") is left out."""
+	url = (row.url or "").strip()
+	if url.startswith("/") and not url.startswith("//"):
+		return url
+	if url.lower().startswith(("http://", "https://")):
+		return url
+	return None
+
+
 @frappe.whitelist(methods=["GET"])
 def get_module_page(module: str, workspace: str | None = None):
 	"""One of a module's workspace pages, built from that Desk workspace: number
@@ -1025,6 +1036,18 @@ def get_module_page(module: str, workspace: str | None = None):
 	shortcuts_by_label = by_label(workspace.shortcuts, "label")
 	for label in order["shortcut"]:
 		row = shortcuts_by_label.get(label)
+		url = shortcut_url(row) if row and row.type == "URL" else None
+		if url:
+			# A URL shortcut (a Web Page, another site...) opens that address as is.
+			shortcuts.append(
+				{
+					"label": label,
+					"url": url,
+					"external": not url.startswith("/"),
+					"color": (row.color or "").lower() or None,
+				}
+			)
+			continue
 		if not row or row.type != "DocType" or row.link_to not in routes:
 			continue
 		count = shortcut_count(row.link_to, row.stats_filter) if row.stats_filter else None
