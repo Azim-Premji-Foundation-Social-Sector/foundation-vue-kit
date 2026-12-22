@@ -3,7 +3,7 @@ import frappe
 
 def boot_session(bootinfo):
 	"""The Desk sidebars the Vue app shows this user (casefolded), for
-	desk_icons.js: a desktop icon for one of them opens the Vue app instead.
+	desk_icons.bundle.js: a desktop icon for one of them opens the Vue app instead.
 	Left out on any error, so Desk's icons then simply open Desk as before."""
 	if frappe.session.user == "Guest":
 		return

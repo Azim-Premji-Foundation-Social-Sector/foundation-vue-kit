@@ -32,7 +32,11 @@ import LucideIcon from "@/components/LucideIcon.vue";
 import { session } from "@/data/session";
 import { useAccountMenu } from "@/data/accountMenu";
 
-const options = useAccountMenu(useRouter());
+const props = defineProps({
+	// Adds the light/dark switch (the phone's top bar has no theme button).
+	withTheme: { type: Boolean, default: false },
+});
+const options = useAccountMenu(useRouter(), { withTheme: props.withTheme });
 const name = computed(() => session.full_name || session.user || "");
 // Administrator's email is its own name: show it once.
 const showEmail = computed(() => !!session.user && session.user !== name.value);

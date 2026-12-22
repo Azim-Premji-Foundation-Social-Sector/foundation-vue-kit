@@ -77,8 +77,9 @@
 				Start typing to search records, or "new" to create one.
 			</div>
 
+			<!-- Keyboard hints mean nothing on a touch screen: hidden on phones. -->
 			<div
-				class="flex flex-shrink-0 items-center gap-4 border-t border-outline-gray-1 px-3 py-2 text-xs text-ink-gray-4"
+				class="hidden flex-shrink-0 items-center gap-4 border-t border-outline-gray-1 px-3 py-2 text-xs text-ink-gray-4 sm:flex"
 			>
 				<span class="flex items-center gap-1.5"
 					><kbd :class="kbdClass">↑</kbd><kbd :class="kbdClass">↓</kbd>Navigate</span

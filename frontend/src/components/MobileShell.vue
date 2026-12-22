@@ -29,13 +29,8 @@
 			<SyncStatus />
 			<AwesomeBar />
 			<NewDocMenu />
-			<Button
-				variant="ghost"
-				:icon="currentTheme === 'dark' ? 'lucide-moon' : 'lucide-sun'"
-				aria-label="Switch theme"
-				@click="toggleTheme"
-			/>
-			<ProfileMenu />
+			<!-- The theme switch is in the account menu here, leaving room for the title. -->
+			<ProfileMenu with-theme />
 		</div>
 
 		<main class="flex-1 overflow-y-auto bg-page px-4 py-4">
@@ -68,7 +63,6 @@ import NewDocMenu from "@/components/NewDocMenu.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
 import { appLogo, appName } from "@/data/branding";
 import { showMobileMenu } from "@/data/mobileMenu";
-import { currentTheme, toggleTheme } from "@/data/theme";
 import { pageTitle } from "@/data/pageTitle";
 
 const route = useRoute();

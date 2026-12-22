@@ -3,16 +3,20 @@
 		<PageHeader sticky>
 			<template #title>
 				<div class="flex flex-wrap items-center gap-2">
-					<Button
-						variant="ghost"
-						icon="lucide-arrow-left"
-						aria-label="Back to the list"
-						tooltip="Back to the list"
-						@click="goBack"
-					/>
-					<h1 class="min-w-0 truncate text-xl font-semibold text-ink-gray-9">
-						{{ isNew ? `New ${doctype}` : recordTitle }}
-					</h1>
+					<!-- Back and title stay on one line (a long title truncates); the ID and
+					badges wrap under them on a phone. -->
+					<span class="flex min-w-0 max-w-full items-center gap-2">
+						<Button
+							variant="ghost"
+							icon="lucide-arrow-left"
+							aria-label="Back to the list"
+							tooltip="Back to the list"
+							@click="goBack"
+						/>
+						<h1 class="min-w-0 truncate text-xl font-semibold text-ink-gray-9">
+							{{ isNew ? `New ${doctype}` : recordTitle }}
+						</h1>
+					</span>
 					<!-- The ID is what links and conversations refer to: click to copy.
           Not repeated when the record has no title of its own. -->
 					<Button

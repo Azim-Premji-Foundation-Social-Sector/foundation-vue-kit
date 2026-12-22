@@ -18,7 +18,7 @@ const routes = [
 		component: () => import("@/pages/Login.vue"),
 	},
 	{ path: "/", redirect: "/home" },
-	// Where Desk's desktop icons point (public/js/desk_icons.js): the guard
+	// Where Desk's desktop icons point (public/js/desk_icons.bundle.js): the guard
 	// below turns the sidebar's name into its workspace page here.
 	{ path: "/open/:sidebar", name: "OpenSidebar", component: () => import("@/pages/Home.vue") },
 	{

@@ -417,7 +417,7 @@ def folder_module(folder, members):
 		"items": items,
 		"doctypes": doctypes,
 		# Each sidebar in the folder and the workspace it opens on, so a Desk icon
-		# for one of them (desk_icons.js) lands on that part of the folder.
+		# for one of them (desk_icons.bundle.js) lands on that part of the folder.
 		"members": {m["name"].casefold(): (m["workspaces"][0]["name"] if m["workspaces"] else None) for m in members},
 	}
 

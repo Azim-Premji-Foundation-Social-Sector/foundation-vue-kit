@@ -37,11 +37,12 @@
 			class="sm:overflow-hidden sm:rounded-xl sm:border sm:border-outline-gray-1 sm:bg-surface-base sm:shadow-sm"
 		>
 			<!-- Toolbar: search and quick filters on the left; sort and refresh on the
-      right. On a phone the quick filters fold behind a Filters button. -->
+      right. On a phone the search takes its own row (squeezed beside the other
+      controls it shrank to an icon) and the quick filters fold behind a Filters button. -->
 			<div class="flex flex-wrap items-center gap-2 pb-3 sm:border-b sm:border-outline-gray-1 sm:p-3">
 				<TextInput
 					v-model="searchQuery"
-					class="min-w-0 flex-1 sm:w-64 sm:flex-none"
+					class="w-full sm:w-64"
 					type="text"
 					placeholder="Search by ID"
 					:debounce="300"
@@ -102,8 +103,13 @@
 				>
 
 				<div class="ml-auto flex items-center gap-2">
-					<div class="w-40">
-						<FormControl v-model="sortField" type="select" :options="sortOptions" />
+					<div class="w-36 sm:w-40">
+						<FormControl
+							v-model="sortField"
+							type="select"
+							aria-label="Sort by"
+							:options="sortOptions"
+						/>
 					</div>
 					<Button
 						variant="outline"

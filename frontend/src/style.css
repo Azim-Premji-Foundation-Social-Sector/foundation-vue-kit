@@ -118,3 +118,10 @@ body {
   color: var(--brand);
   font-weight: 500;
 }
+
+/* Toasts on a phone: the toast library sets both a 16px left offset and full
+   width there, so the toast area ran 16px past the screen and every page could
+   be scrolled sideways. With both sides set, auto width fills between them. */
+@media (max-width: 600px) {
+  [data-sonner-toaster] { width: auto !important; }
+}

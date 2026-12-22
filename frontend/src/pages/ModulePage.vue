@@ -104,30 +104,36 @@
 											: 'border-outline-gray-1'
 									"
 								>
-									<!-- Long labels wrap to two lines, then the rest shows on hover. -->
+									<!-- Long labels wrap to two lines, then the rest shows on hover. The
+									label always takes two lines' height, so numbers in a row line up. -->
 									<span
-										class="line-clamp-2 min-w-0 text-sm leading-5 text-ink-gray-6"
+										class="line-clamp-2 min-h-10 min-w-0 text-sm leading-5 text-ink-gray-6"
 										:class="editing && 'pr-7'"
 										:title="card.label"
 									>
 										{{ card.label }}
 									</span>
-									<span class="mt-auto flex items-end justify-between gap-3 pt-3">
-										<span class="text-[1.75rem] font-semibold leading-none tabular-nums text-ink-gray-9">
+									<span class="mt-2 flex items-center justify-between gap-2">
+										<span
+											class="min-w-0 text-2xl font-semibold leading-none tabular-nums text-ink-gray-9 sm:text-[1.75rem]"
+										>
 											{{ formatNumber(card.value) }}
 										</span>
+										<!-- On a phone the card is too narrow for a big number and the words,
+										so only the arrow shows there; the whole card is the link. -->
 										<span
 											v-if="card.route && !editing"
 											class="flex flex-shrink-0 items-center gap-0.5 text-sm text-brand group-hover/stat:underline"
 										>
-											Open list
-											<span class="lucide-chevron-right size-3.5" aria-hidden="true" />
+											<span class="hidden sm:inline">Open list</span>
+											<span class="lucide-chevron-right size-4 sm:size-3.5" aria-hidden="true" />
 										</span>
 									</span>
-									<!-- Desk's comparison, only on cards set to show it. -->
+									<!-- Desk's comparison, only on cards set to show it. Icons, not ↗/↘
+									characters, which phones draw as emoji. -->
 									<span
 										v-if="card.stats && card.stats.change"
-										class="mt-1.5 text-xs font-medium tabular-nums"
+										class="mt-auto flex items-start gap-1 pt-2 text-xs font-medium leading-4 tabular-nums"
 										:class="
 											card.stats.change > 0
 												? 'text-ink-green-6'
@@ -136,9 +142,17 @@
 												: 'text-ink-gray-5'
 										"
 									>
-										<span v-if="card.stats.change > 0" aria-hidden="true">↗ </span>
-										<span v-else-if="card.stats.change < 0" aria-hidden="true">↘ </span>
-										{{ Math.abs(card.stats.change) }}% {{ card.stats.period }}
+										<span
+											v-if="card.stats.change > 0"
+											class="lucide-trending-up size-3.5 flex-shrink-0"
+											aria-hidden="true"
+										/>
+										<span
+											v-else-if="card.stats.change < 0"
+											class="lucide-trending-down size-3.5 flex-shrink-0"
+											aria-hidden="true"
+										/>
+										<span>{{ Math.abs(card.stats.change) }}% {{ card.stats.period }}</span>
 									</span>
 								</component>
 								<!-- Outside the link: a button can't sit inside an <a>. -->
