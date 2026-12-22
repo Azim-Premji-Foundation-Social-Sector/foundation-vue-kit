@@ -416,6 +416,9 @@ def folder_module(folder, members):
 		"workspaces": workspaces,
 		"items": items,
 		"doctypes": doctypes,
+		# Each sidebar in the folder and the workspace it opens on, so a Desk icon
+		# for one of them (desk_icons.js) lands on that part of the folder.
+		"members": {m["name"].casefold(): (m["workspaces"][0]["name"] if m["workspaces"] else None) for m in members},
 	}
 
 
@@ -1004,7 +1007,6 @@ def get_module_page(module: str, workspace: str | None = None):
 				"label": label,
 				"value": value,
 				"color": card.color or None,
-				"icon": doctype_icon(card.document_type) if (card.type or "Document Type") == "Document Type" else None,
 				"route": route,
 				"filters": filters,
 				"stats": number_card_stats(row.number_card_name, value),

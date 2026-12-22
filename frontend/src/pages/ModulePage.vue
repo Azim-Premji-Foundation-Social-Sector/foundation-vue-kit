@@ -104,25 +104,13 @@
 											: 'border-outline-gray-1'
 									"
 								>
-									<!-- Label on the left, the icon on the right; the icon is tinted in the
-              colour set on the Number Card in Desk, else the section's tone. -->
-									<span class="flex items-start justify-between gap-3">
-										<!-- Long labels wrap to two lines, then the rest shows on hover. -->
-										<span
-											class="line-clamp-2 min-w-0 flex-1 pt-1.5 text-sm leading-5 text-ink-gray-6"
-											:class="editing && 'pr-7'"
-											:title="card.label"
-										>
-											{{ card.label }}
-										</span>
-										<span
-											v-if="!editing"
-											class="tone-chip flex size-9 flex-shrink-0 items-center justify-center rounded-full"
-											:style="card.color ? { '--tone': card.color } : null"
-											aria-hidden="true"
-										>
-											<LucideIcon :name="cardIcon(card)" fallback="hash" class="size-[1.1rem]" />
-										</span>
+									<!-- Long labels wrap to two lines, then the rest shows on hover. -->
+									<span
+										class="line-clamp-2 min-w-0 text-sm leading-5 text-ink-gray-6"
+										:class="editing && 'pr-7'"
+										:title="card.label"
+									>
+										{{ card.label }}
 									</span>
 									<span class="mt-auto flex items-end justify-between gap-3 pt-3">
 										<span class="text-[1.75rem] font-semibold leading-none tabular-nums text-ink-gray-9">

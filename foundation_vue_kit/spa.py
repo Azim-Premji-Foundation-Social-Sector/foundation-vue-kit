@@ -4,7 +4,7 @@ from frappe.website.page_renderers.base_renderer import BaseRenderer
 from frappe.website.page_renderers.template_page import TemplatePage
 
 SPA_ENTRY_PAGE = "home"
-SPA_PAGES = {"home", "login", "app-settings", "module", "outbox"}
+SPA_PAGES = {"home", "login", "app-settings", "module", "outbox", "open"}
 
 
 def doctype_slug(doctype: str) -> str:

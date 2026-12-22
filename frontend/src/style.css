@@ -1,6 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* frappe-ui's own stylesheet: the Tailwind layers plus the Inter font Desk
+   uses, so every device shows the same font instead of its system one. */
+@import "frappe-ui/style.css";
 
 /* One brand colour (App Setting > Brand Colour, set on :root by branding.js);
    the other shades are mixed from it so a site only picks one colour. */

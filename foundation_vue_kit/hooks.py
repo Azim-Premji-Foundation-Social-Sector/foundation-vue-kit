@@ -35,7 +35,8 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/foundation_vue_kit/css/foundation_vue_kit.css"
-# app_include_js = "/assets/foundation_vue_kit/js/foundation_vue_kit.js"
+# Desk's desktop icons for the kit's apps open the Vue app (see desk_icons.js).
+app_include_js = "/assets/foundation_vue_kit/js/desk_icons.js"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/foundation_vue_kit/css/foundation_vue_kit.css"
@@ -289,3 +290,6 @@ website_redirects = [{"source": "/", "target": "/home"}]
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
+# Tells desk_icons.js which Desk sidebars the Vue app shows.
+boot_session = "foundation_vue_kit.desk_icons.boot_session"

@@ -13,4 +13,9 @@ def get_context(context):
 	if context.boot is None:
 		context.boot = {}
 	context.boot["csrf_token"] = frappe.sessions.get_csrf_token()
+	# Home sends Desk users on to Desk's desktop; website users have no Desk.
+	context.boot["desk_user"] = (
+		frappe.session.user != "Guest"
+		and frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User"
+	)
 	return context

@@ -5,8 +5,10 @@ import {
 	findModuleByRoute,
 	findModuleByName,
 	findModuleByPagePath,
+	moduleHomeRoute,
 	setActiveModule,
 } from "@/data/modules";
+import { offlineState } from "@/data/offline/state";
 import { settingsEntriesResource, findSettingsEntryByRoute } from "@/data/settingsEntries";
 
 const routes = [
@@ -16,6 +18,9 @@ const routes = [
 		component: () => import("@/pages/Login.vue"),
 	},
 	{ path: "/", redirect: "/home" },
+	// Where Desk's desktop icons point (public/js/desk_icons.js): the guard
+	// below turns the sidebar's name into its workspace page here.
+	{ path: "/open/:sidebar", name: "OpenSidebar", component: () => import("@/pages/Home.vue") },
 	{
 		path: "/home",
 		name: "Home",
@@ -124,7 +129,17 @@ router.beforeEach(async (to, from) => {
 	if (to.name !== "Login" && !session.user) return { name: "Login" };
 	if (to.name === "Login") return session.user ? { name: "Home" } : true;
 
+	// Desk users start from Desk's desktop, whose icons open this app; Home's
+	// tiles are only for website users, and for anyone while offline (Desk
+	// isn't saved on the device). ?group= opens a group's icons, so it stays.
+	if (to.name === "Home" && !to.query.group && window.desk_user && offlineState.online && navigator.onLine) {
+		window.location.replace("/app");
+		return false;
+	}
+
 	await Promise.all([ensureLoaded(modulesResource), ensureLoaded(settingsEntriesResource)]);
+
+	if (to.name === "OpenSidebar") return sidebarRoute(String(to.params.sidebar || ""));
 
 	if (to.name === "ModulePage") {
 		const mod = findModuleByName(to.params.moduleName);
@@ -149,5 +164,20 @@ router.beforeEach(async (to, from) => {
 	}
 	return true;
 });
+
+// A Desk sidebar's page here: its own module, or its part of a Desk folder
+// (the folder's workspace for that sidebar). Unknown names land on Home.
+function sidebarRoute(sidebar) {
+	const key = sidebar.toLowerCase();
+	const mods = modulesResource.data || [];
+	const own = mods.find((m) => m.desk && m.name.toLowerCase() === key);
+	if (own) return moduleHomeRoute(own);
+	const folder = mods.find((m) => m.members && key in m.members);
+	if (!folder) return { name: "Home" };
+	const workspace = folder.members[key];
+	return workspace
+		? { name: "ModulePage", params: { moduleName: folder.name, workspaceName: workspace } }
+		: moduleHomeRoute(folder);
+}
 
 export default router;
