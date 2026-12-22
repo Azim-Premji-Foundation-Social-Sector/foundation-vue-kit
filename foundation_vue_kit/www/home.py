@@ -1,6 +1,8 @@
 import frappe
 import frappe.sessions
 
+from foundation_vue_kit.api import desk_icon_sprites
+
 # The CSRF token below is per session: a cached copy of this page would hand
 # the first visitor's token to everyone after them.
 no_cache = 1
@@ -18,4 +20,6 @@ def get_context(context):
 		frappe.session.user != "Guest"
 		and frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User"
 	)
+	# Desk's icon sets, so an icon picked in Desk draws here as it does there.
+	context.boot["desk_icon_sprites"] = desk_icon_sprites()
 	return context

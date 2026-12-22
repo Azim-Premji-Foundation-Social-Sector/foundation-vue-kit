@@ -61,6 +61,24 @@ def get_app_branding():
 DEFAULT_BRAND_COLOR = "#1e4f9c"
 
 
+def desk_icon_sprites():
+	"""The icon sprite files Desk's own page loads (every app's
+	app_include_icons), as site paths. Icons picked in Desk ("assign",
+	"retail") come from these, and most aren't in Lucide."""
+	from frappe.utils.jinja_globals import bundled_asset
+
+	paths = []
+	for path in frappe.get_hooks("app_include_icons") or []:
+		try:
+			path = bundled_asset(path)
+		except Exception:
+			continue
+		# The page fetches each one, so only this site's own .svg files.
+		if isinstance(path, str) and path.startswith("/assets/") and ".." not in path and path.endswith(".svg"):
+			paths.append(path)
+	return paths
+
+
 def brand_color(value):
 	"""The brand colour as a #rrggbb hex. The frontend puts it straight into a CSS
 	variable, so anything else (a colour name, a typo, an injected rule) falls
@@ -334,15 +352,24 @@ def desktop_icon_folders():
 	"""Desk's Desktop folders (a Folder or App icon with sidebar icons inside):
 	[{label, icon, shells: [casefolded sidebar names, in Desk's order]}]."""
 	icons = visible_desktop_icons()
-	inside = {}
+	inside, own_icons = {}, {}
 	for icon in icons:
 		if icon.parent_icon and icon.link_type == "Workspace Sidebar" and icon.link_to:
 			inside.setdefault(icon.parent_icon, []).append(icon.link_to.casefold())
+			if icon.icon:
+				own_icons[icon.link_to.casefold()] = icon.icon
 	folders = []
 	for icon in icons:
 		shells = None if icon.parent_icon else inside.get(icon.name) or inside.get(icon.label)
 		if shells:
-			folders.append({"label": icon.label, "icon": icon.icon, "shells": shells})
+			folders.append(
+				{
+					"label": icon.label,
+					"icon": icon.icon,
+					"shells": shells,
+					"icons": {s: own_icons[s] for s in shells if s in own_icons},
+				}
+			)
 	return folders
 
 
@@ -390,6 +417,16 @@ def folder_module(folder, members):
 			],
 			"workspaces": [{**page, "label": renamed.get(page["name"], page["label"])} for page in mod["workspaces"]],
 		}
+		# A member that is just one workspace row stands for its Desk icon, so it
+		# shows the icon picked there: on the Desktop Icon, else the sidebar's
+		# Header Icon, else the workspace's own.
+		chosen = folder.get("icons", {}).get(mod["name"].casefold()) or mod.get("sidebar_icon")
+		if chosen and len(mod["items"]) == 1:
+			mod["items"] = [{**mod["items"][0], "icon": chosen}]
+			mod["workspaces"] = [
+				{**page, "icon": chosen} if page["name"] == mod["items"][0].get("workspace") else page
+				for page in mod["workspaces"]
+			]
 		if len(mod["items"]) > 1:
 			items.append(
 				{"type": "Section Break", "label": mod["label"], "icon": None, "collapsible": False, "keep_closed": False}
@@ -411,7 +448,8 @@ def folder_module(folder, members):
 		**first,
 		"name": folder["label"],
 		"label": folder["label"],
-		"icon": first["icon"] or folder["icon"],
+		# The app icon's own picture first: every member has an icon (a default at least).
+		"icon": folder["icon"] or first["icon"],
 		"description": "",
 		"workspaces": workspaces,
 		"items": items,
@@ -641,6 +679,8 @@ def desk_module(shell, entry, override=None):
 		"label": (override.label if override else None) or entry.get("label") or shell,
 		"description": (override.description if override else None) or "",
 		"icon": icon,
+		# Only an icon someone picked, not the default above (folder_module).
+		"sidebar_icon": (override.icon if override else None) or entry.get("header_icon") or None,
 		"icon_image": (override.get("icon_image") if override else None) or None,
 		"color": color,
 		"sidebar": True,

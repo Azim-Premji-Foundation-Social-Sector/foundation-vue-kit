@@ -7,11 +7,12 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { ensureLucideSpriteLoaded, hasLucideSymbol } from "@/data/lucideSprite";
+import { deskSymbolId, ensureLucideSpriteLoaded, hasLucideSymbol } from "@/data/lucideSprite";
 
 // Renders a Lucide icon by name (e.g. "house", or "lucide-house") from the
-// runtime-loaded sprite - see data/lucideSprite.js. An unknown name (often a
-// Desk icon name Lucide doesn't have) renders `fallback`, else a dashboard icon.
+// runtime-loaded sprite - see data/lucideSprite.js. A name Lucide doesn't have
+// is looked up in Desk's own icon sets (picked in Desk, e.g. "assign"), and only
+// then renders `fallback`, else a dashboard icon.
 const props = defineProps({
 	name: { type: String, required: true },
 	fallback: { type: String, default: "circle" },
@@ -26,6 +27,8 @@ onMounted(async () => {
 const resolvedName = computed(() => {
 	const name = (props.name || "").replace(/^lucide-/, "");
 	if (!ready.value || hasLucideSymbol(name)) return name;
+	const desk = deskSymbolId(name);
+	if (desk) return desk;
 	const fallback = (props.fallback || "").replace(/^lucide-/, "");
 	return hasLucideSymbol(fallback) ? fallback : "layout-dashboard";
 });
@@ -33,6 +36,9 @@ const resolvedName = computed(() => {
 
 <style scoped>
 .lucide-icon {
+	/* Desk's icons colour their filled parts with these. */
+	--icon-stroke: currentColor;
+	--icon-fill: none;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.5;
