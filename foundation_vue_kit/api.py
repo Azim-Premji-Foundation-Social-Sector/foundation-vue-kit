@@ -505,6 +505,42 @@ def desk_href(item):
 	return None
 
 
+def desk_shortcut_href(row):
+	"""Where a workspace shortcut the kit has no page for (a Report, Page,
+	Dashboard or settings form) opens in Desk, if this user may open it there,
+	with the checks Desk makes before showing the shortcut; else None."""
+	link_type, link_to = row.type, row.link_to
+	if not link_to:
+		return None
+	try:
+		if link_type == "Report":
+			if not frappe.db.exists("Report", link_to):
+				return None
+			report = frappe.get_cached_doc("Report", link_to)
+			if not report.is_permitted() or (
+				report.ref_doctype and not frappe.has_permission(report.ref_doctype, "read")
+			):
+				return None
+			item = {"report": {"report_type": report.report_type, "ref_doctype": report.ref_doctype}}
+		elif link_type == "Page":
+			if not frappe.db.exists("Page", link_to) or not frappe.get_cached_doc("Page", link_to).is_permitted():
+				return None
+			item = {}
+		elif link_type == "Dashboard":
+			if not frappe.db.exists("Dashboard", link_to) or not frappe.has_permission("Dashboard", doc=link_to):
+				return None
+			item = {}
+		elif link_type == "DocType":
+			if not frappe.db.exists("DocType", link_to) or not frappe.has_permission(link_to, "read"):
+				return None
+			item = {}
+		else:
+			return None
+	except frappe.PermissionError:
+		return None
+	return desk_href({**item, "link_type": link_type, "link_to": link_to})
+
+
 def desk_module(shell, entry, override=None):
 	"""One Desk sidebar as a kit module: its rows in Desk's order with their
 	groups, its workspaces as pages here and every DocType it reaches."""
@@ -1048,7 +1084,22 @@ def get_module_page(module: str, workspace: str | None = None):
 				}
 			)
 			continue
-		if not row or row.type != "DocType" or row.link_to not in routes:
+		if row and not (row.type == "DocType" and row.link_to in routes):
+			# Desk-only shortcuts (a report, a page, a settings form) still show,
+			# and open in Desk, as Desk's own workspace shows them.
+			href = desk_shortcut_href(row)
+			if href:
+				shortcuts.append(
+					{
+						"label": label,
+						"url": href,
+						"external": False,
+						"desk": True,
+						"color": (row.color or "").lower() or None,
+					}
+				)
+			continue
+		if not row:
 			continue
 		count = shortcut_count(row.link_to, row.stats_filter) if row.stats_filter else None
 		shortcuts.append(

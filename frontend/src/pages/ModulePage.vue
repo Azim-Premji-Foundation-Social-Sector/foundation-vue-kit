@@ -227,6 +227,7 @@
 												href: shortcut.url,
 												target: shortcut.external ? '_blank' : undefined,
 												rel: shortcut.external ? 'noopener noreferrer' : undefined,
+												title: shortcut.desk ? 'Opens in Desk' : undefined,
 										  }
 										: {
 												to: shortcut.new
