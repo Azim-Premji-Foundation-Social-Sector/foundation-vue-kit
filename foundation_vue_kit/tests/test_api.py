@@ -103,16 +103,6 @@ class TestApi(IntegrationTestCase):
 			self.assertEqual(frappe.db.get_value("Activity Log", row["name"], "user"), "Administrator")
 		self.assertRaises(frappe.ValidationError, api.get_connection_records, "User", "Administrator", "Module Def")
 
-	def test_new_menu_offers_only_forms_the_user_may_create(self):
-		self.make_module(doctypes=[{"item_type": "Link", "doctype_name": "ToDo"}, {"item_type": "Link", "doctype_name": "Role"}])
-		user = frappe.get_doc(
-			{"doctype": "User", "email": "test.newmenu@example.com", "first_name": "Test", "send_welcome_email": 0, "roles": [{"role": "Desk User"}]}
-		).insert(ignore_permissions=True)
-		with self.set_user(user.name):
-			offered = {i["doctype"] for g in api.get_new_doc_options() for i in g["items"]}
-		self.assertIn("ToDo", offered)
-		self.assertNotIn("Role", offered)
-
 	def make_client_script(self, dt, view="Form", enabled=1):
 		return frappe.get_doc(
 			{

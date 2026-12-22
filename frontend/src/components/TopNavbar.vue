@@ -19,7 +19,6 @@
 		<div class="ml-auto flex flex-shrink-0 items-center gap-1.5">
 			<SyncStatus />
 			<AwesomeBar :show-button="false" />
-			<NewDocMenu />
 			<Button
 				variant="ghost"
 				:icon="currentTheme === 'dark' ? 'lucide-moon' : 'lucide-sun'"
@@ -40,7 +39,6 @@
 import { Button } from "frappe-ui";
 import AwesomeBar from "@/components/AwesomeBar.vue";
 import SyncStatus from "@/components/SyncStatus.vue";
-import NewDocMenu from "@/components/NewDocMenu.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
 import { appInitials, appLogoLight, appName } from "@/data/branding";
 import { currentTheme, toggleTheme } from "@/data/theme";

@@ -28,7 +28,6 @@
 			</h1>
 			<SyncStatus />
 			<AwesomeBar />
-			<NewDocMenu />
 			<!-- The theme switch is in the account menu here, leaving room for the title. -->
 			<ProfileMenu with-theme />
 		</div>
@@ -59,7 +58,6 @@ import { Button } from "frappe-ui";
 import AppSidebar from "@/components/AppSidebar.vue";
 import AwesomeBar from "@/components/AwesomeBar.vue";
 import SyncStatus from "@/components/SyncStatus.vue";
-import NewDocMenu from "@/components/NewDocMenu.vue";
 import ProfileMenu from "@/components/ProfileMenu.vue";
 import { appLogo, appName } from "@/data/branding";
 import { showMobileMenu } from "@/data/mobileMenu";

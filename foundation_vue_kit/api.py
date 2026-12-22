@@ -1261,27 +1261,6 @@ def get_module_page(module: str, workspace: str | None = None):
 
 
 @frappe.whitelist(methods=["GET"])
-def get_new_doc_options():
-	"""The forms the user may start a new record in, grouped by module, for the
-	header's "+ New" menu. Child tables and single DocTypes can't be made alone."""
-	groups, seen = [], set()
-	for mod in get_app_modules():
-		items = []
-		for item in mod["doctypes"]:
-			doctype = item["doctype_name"]
-			if doctype in seen or not frappe.db.exists("DocType", doctype):
-				continue
-			meta = frappe.get_meta(doctype)
-			if meta.istable or meta.issingle or not frappe.has_permission(doctype, "create"):
-				continue
-			seen.add(doctype)
-			items.append({"doctype": doctype, "label": item["label"], "route": item["route"], "icon": item["icon"]})
-		if items:
-			groups.append({"module": mod["label"], "items": items})
-	return groups
-
-
-@frappe.whitelist(methods=["GET"])
 def get_client_scripts(doctype: str):
 	"""The enabled Form Client Scripts of a DocType and of its child tables, for
 	the Vue form to run as Desk would. Desk hands these to anyone who can open
