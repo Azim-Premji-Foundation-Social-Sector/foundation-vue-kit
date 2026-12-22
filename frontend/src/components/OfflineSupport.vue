@@ -10,13 +10,14 @@ import { modulesResource } from "@/data/modules";
 import { settingsEntriesResource } from "@/data/settingsEntries";
 import { brandingResource } from "@/data/branding";
 import { saveAppRoutes, saveImages } from "@/data/offline/sync";
+import { offlineEnabled } from "@/data/offline/enabled";
 
 // The addresses the router opens (/<doctype route>): the service worker opens
 // these offline and leaves every other address alone.
 watch(
 	() => [modulesResource.data, settingsEntriesResource.data],
 	([modules, settings]) => {
-		if (!modules) return;
+		if (!modules || !offlineEnabled) return;
 		const routes = [
 			...modules.flatMap((mod) => (mod.doctypes || []).map((item) => item.route)),
 			...(settings || []).map((entry) => entry.route),
@@ -28,7 +29,7 @@ watch(
 
 watch(
 	() => brandingResource.data,
-	(data) => data && saveImages([data.app_logo, data.app_logo_dark, data.favicon]),
+	(data) => offlineEnabled && data && saveImages([data.app_logo, data.app_logo_dark, data.favicon]),
 	{ immediate: true }
 );
 
@@ -39,6 +40,15 @@ let wb = null;
 onMounted(async () => {
 	// Service workers need a secure page (https, or localhost while developing).
 	if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+	if (!offlineEnabled) {
+		// Turned off after this device installed it: stop it serving the app.
+		const registrations = await navigator.serviceWorker.getRegistrations().catch(() => []);
+		for (const reg of registrations) {
+			const script = (reg.active || reg.waiting || reg.installing)?.scriptURL || "";
+			if (script.endsWith("/kit-sw.js")) reg.unregister().catch(() => {});
+		}
+		return;
+	}
 	const { Workbox } = await import("workbox-window");
 	// Not virtual:pwa-register: it would register the built file's own address
 	// (/assets/...), which may only control pages under /assets/.

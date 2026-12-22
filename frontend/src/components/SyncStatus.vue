@@ -3,6 +3,7 @@
 	many changes wait to sync, or that something needs the user. Opens the
 	Outbox. The bar forces white text on links, so every tone is a dark fill. -->
 	<router-link
+		v-if="shown"
 		:to="{ name: 'Outbox' }"
 		class="inline-flex h-7 flex-shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors"
 		:class="tone"
@@ -18,8 +19,11 @@
 import { computed } from "vue";
 import LucideIcon from "@/components/LucideIcon.vue";
 import { offlineState as s } from "@/data/offline/state";
+import { offlineEnabled } from "@/data/offline/enabled";
 
 const attention = computed(() => s.errors + s.conflicts);
+// With offline mode off, only while changes saved before still wait to sync.
+const shown = computed(() => offlineEnabled || s.pending > 0 || attention.value > 0);
 const busy = computed(() => s.online && (s.syncing || (s.downloading && !s.ready)));
 const spinning = computed(() => busy.value && !attention.value);
 // All well: the icon alone.

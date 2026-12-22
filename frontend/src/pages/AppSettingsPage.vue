@@ -23,7 +23,7 @@
 
 			<nav class="mb-2 flex flex-wrap gap-2" aria-label="Sections">
 				<Button
-					v-for="section in SECTIONS"
+					v-for="section in SECTIONS.filter((x) => x.id !== 'offline' || hasOfflineField)"
 					:key="section.id"
 					variant="subtle"
 					size="sm"
@@ -146,7 +146,7 @@
 				</div>
 			</section>
 
-			<section :id="SECTIONS[2].id" class="scroll-mt-4 py-6">
+			<section :id="SECTIONS[2].id" class="scroll-mt-4 border-b border-outline-gray-1 py-6">
 				<div class="mb-4 flex items-center justify-between gap-3">
 					<h2 class="text-base font-medium text-ink-gray-9">Login Page</h2>
 					<Button
@@ -192,6 +192,12 @@
 					</button>
 				</div>
 			</section>
+
+			<!-- Only once migrate has added the field: saving it before would fail. -->
+			<section v-if="hasOfflineField" :id="SECTIONS[3].id" class="scroll-mt-4 py-6">
+				<h2 class="mb-4 text-base font-medium text-ink-gray-9">Offline</h2>
+				<FormControl v-model="form.enable_offline_mode" type="checkbox" label="Enable Offline Mode" />
+			</section>
 		</template>
 	</AppLayout>
 </template>
@@ -222,6 +228,7 @@ const SECTIONS = [
 	{ id: "branding", label: "Branding" },
 	{ id: "theme", label: "Theme" },
 	{ id: "login-page", label: "Login Page" },
+	{ id: "offline", label: "Offline" },
 ];
 
 const IMAGE_SLOTS = [
@@ -285,6 +292,7 @@ const FIELDS = [
 ];
 
 const loading = ref(true);
+const hasOfflineField = ref(false);
 const saving = ref(false);
 const error = ref(null);
 const form = reactive(Object.fromEntries(FIELDS.map((f) => [f, null])));
@@ -305,6 +313,8 @@ onMounted(async () => {
 			parseInt(String(doc.login_page_style || "1").split(" ", 1)[0], 10) || 1;
 		form.default_theme = doc.default_theme || "Light";
 		form.brand_color = (doc.brand_color || BRAND_SWATCHES[0].value).toLowerCase();
+		hasOfflineField.value = "enable_offline_mode" in doc;
+		if (hasOfflineField.value) form.enable_offline_mode = Boolean(doc.enable_offline_mode ?? 1);
 		savedSnapshot.value = JSON.stringify(form);
 	} catch (e) {
 		error.value = e;
@@ -327,13 +337,18 @@ async function save() {
 				app_name: form.app_name?.trim() || null,
 				organisation_name: form.organisation_name?.trim() || null,
 				login_page_style: `${style.value} - ${style.label}`,
+				...(hasOfflineField.value ? { enable_offline_mode: form.enable_offline_mode ? 1 : 0 } : {}),
 			},
 		});
+		// Offline mode is read when the app loads (it decides how every request is made).
+		const offlineChanged =
+			hasOfflineField.value &&
+			JSON.parse(savedSnapshot.value).enable_offline_mode !== form.enable_offline_mode;
 		savedSnapshot.value = JSON.stringify(form);
 		// The header, sidebar and browser tab read branding from this resource:
 		// refresh it so a new name or logo shows at once, not on the next load.
 		brandingResource.fetch();
-		toast.success("Saved");
+		toast.success(offlineChanged ? "Saved. Reload the app to apply the offline change." : "Saved");
 	} catch (e) {
 		error.value = e;
 	} finally {

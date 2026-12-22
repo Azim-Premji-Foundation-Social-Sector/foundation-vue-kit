@@ -56,7 +56,7 @@ const routes = [
 		name: "DoctypeList",
 		component: () => import("@/pages/DoctypeList.vue"),
 		props: (route) => ({ doctype: route.meta.resolvedDoctype }),
-		meta: { remountOnParamChange: true },
+		meta: { remountOnParamChange: true, keepOnQueryChange: true },
 	},
 	{
 		path: "/:doctypeRoute/new",

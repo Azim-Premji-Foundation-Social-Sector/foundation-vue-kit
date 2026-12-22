@@ -17,11 +17,19 @@
 			</div>
 			<!-- DoctypeList/DoctypeForm load their data once at setup, so a change of
       route param alone (another doctype or record, same route record) must
-      remount them; other pages keep their instance. -->
+      remount them; other pages keep their instance. The list follows its
+      filters in the address by itself, so a filter change keeps it (and its
+      open Filter popover). -->
 			<component
 				:is="Component"
 				v-else
-				:key="route.meta.remountOnParamChange ? route.fullPath : route.name"
+				:key="
+					route.meta.remountOnParamChange
+						? route.meta.keepOnQueryChange
+							? route.path
+							: route.fullPath
+						: route.name
+				"
 			/>
 		</router-view>
 		<OfflineSupport />

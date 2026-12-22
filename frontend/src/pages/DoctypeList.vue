@@ -83,9 +83,17 @@
 						:debounce="300"
 					/>
 				</div>
+				<!-- Desk's Filter button: conditions on any field. Filters a card opened
+      the list with are here too, so they can be changed. -->
+				<ListFilter
+					:class="quickFilterFields.length && !filtersOpen ? 'max-sm:!hidden' : ''"
+					:fields="allFields"
+					:model-value="presetFilters"
+					@update:model-value="setFilters"
+				/>
 				<!-- Opened from a number card: the card's own filters, until removed. -->
 				<span
-					v-if="presetFilters.length"
+					v-if="presetFilters.length && route.query.filter_label"
 					class="inline-flex h-7 items-center gap-1 rounded-3 bg-surface-gray-2 pl-2.5 pr-1 text-sm text-ink-gray-8"
 				>
 					{{ presetLabel }}
@@ -328,6 +336,7 @@ import {
 } from "frappe-ui";
 import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import ListFilter from "@/components/ListFilter.vue";
 import { optionTheme } from "@/utils/statusTheme";
 import { useMeta, useListFields, useFormFields } from "@/data/useMeta";
 import { findModuleByRoute } from "@/data/modules";
@@ -407,8 +416,11 @@ function quickFilterOptions(field) {
 
 const quickFilters = reactive({});
 const filtersOpen = ref(false);
+// On a phone the Filter button folds behind "Filters" too, so its conditions count here.
 const quickFilterCount = computed(
-	() => quickFilterFields.value.filter((f) => quickFilters[f.fieldname]).length
+	() =>
+		quickFilterFields.value.filter((f) => quickFilters[f.fieldname]).length +
+		presetFilters.value.length
 );
 const searchQuery = ref("");
 
@@ -417,7 +429,10 @@ const searchQuery = ref("");
 const presetFilters = computed(() => {
 	try {
 		const parsed = JSON.parse(route.query.filters || "[]");
-		return Array.isArray(parsed) ? parsed.filter(Array.isArray) : [];
+		// A number card's filters carry the doctype first: [doctype, field, op, value].
+		return Array.isArray(parsed)
+			? parsed.filter(Array.isArray).map((f) => (f.length > 3 ? f.slice(1, 4) : f))
+			: [];
 	} catch {
 		return [];
 	}
@@ -426,6 +441,13 @@ const presetLabel = computed(() => route.query.filter_label || "Filtered");
 
 function clearPresetFilters() {
 	router.replace({ query: {} });
+}
+
+// Kept in the address, so a reload, Back or a shared link shows the same list.
+// A changed filter is no longer the card's, so the card's label goes.
+function setFilters(filters) {
+	const { filters: _old, filter_label: _label, ...rest } = route.query;
+	router.replace({ query: filters.length ? { ...rest, filters: JSON.stringify(filters) } : rest });
 }
 
 const quickListFilters = computed(() => {

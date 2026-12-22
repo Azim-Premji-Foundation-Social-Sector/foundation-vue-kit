@@ -142,6 +142,19 @@ async function clearCaches() {
 	}
 }
 
+// Offline mode turned off for this site (App Setting). Changes still waiting on
+// this device are sent first, then its copy of the data is removed. One that
+// can't go yet (no network, an error to fix) keeps the copy and the Outbox.
+export async function retireOffline(user) {
+	if (!user || user === "Guest" || !(await idb.available())) return;
+	if ((await outboxEntries()).length) {
+		await claimFor(user);
+		await push().catch(() => {});
+		if ((await outboxEntries()).length) return;
+	}
+	await clearOfflineData();
+}
+
 export async function clearOfflineData() {
 	started = false;
 	clearInterval(timer);

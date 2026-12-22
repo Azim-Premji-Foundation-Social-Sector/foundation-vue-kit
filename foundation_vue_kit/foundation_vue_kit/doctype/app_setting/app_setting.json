@@ -18,7 +18,9 @@
   "login_page_style",
   "column_break_login",
   "login_headline",
-  "login_description"
+  "login_description",
+  "section_break_offline",
+  "enable_offline_mode"
  ],
  "fields": [
   {
@@ -107,13 +109,24 @@
    "fieldname": "login_description",
    "fieldtype": "Small Text",
    "label": "Login Description"
+  },
+  {
+   "fieldname": "section_break_offline",
+   "fieldtype": "Section Break",
+   "label": "Offline"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_offline_mode",
+   "fieldtype": "Check",
+   "label": "Enable Offline Mode"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-20 12:00:00",
+ "modified": "2026-12-22 18:00:00",
  "modified_by": "Administrator",
  "module": "Foundation Vue Kit",
  "name": "App Setting",

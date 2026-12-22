@@ -1,7 +1,8 @@
 import { reactive } from "vue";
 import { createResource, setConfig, frappeRequest } from "frappe-ui";
 import { offlineState } from "@/data/offline/state";
-import { clearOfflineData, startOfflineSync } from "@/data/offline/sync";
+import { clearOfflineData, retireOffline, startOfflineSync } from "@/data/offline/sync";
+import { offlineEnabled } from "@/data/offline/enabled";
 
 // Set here, at the first point of use: userResource below fetches while this
 // module is still being imported, before main.js runs any statement of its own.
@@ -29,7 +30,8 @@ export const userResource = createResource({
 			userInfoResource.reload().catch(() => {});
 			// Download this user's data for offline use and send anything saved
 			// offline. (Offline, this answer comes from the device's last one.)
-			startOfflineSync(user);
+			if (offlineEnabled) startOfflineSync(user);
+			else retireOffline(user);
 		}
 	},
 });

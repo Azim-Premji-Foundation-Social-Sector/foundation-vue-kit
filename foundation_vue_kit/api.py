@@ -61,6 +61,13 @@ def get_app_branding():
 DEFAULT_BRAND_COLOR = "#1e4f9c"
 
 
+def offline_enabled():
+	"""App Setting's Enable Offline Mode. On unless someone turned it off: a site
+	that hasn't run migrate since the field came has no value for it yet."""
+	value = frappe.get_cached_doc("App Setting").get("enable_offline_mode")
+	return value is None or bool(cint(value))
+
+
 def desk_icon_sprites():
 	"""The icon sprite files Desk's own page loads (every app's
 	app_include_icons), as site paths. Icons picked in Desk ("assign",
