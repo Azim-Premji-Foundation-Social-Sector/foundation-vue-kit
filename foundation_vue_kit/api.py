@@ -1,3 +1,4 @@
+import inspect
 import json
 import re
 
@@ -11,8 +12,16 @@ from frappe.utils.caching import request_cache
 # though no App Module Setting lists them - only for users who may write them.
 SETTINGS_DOCTYPES = ["App Module Setting", "App Setting"]
 
+# Newer Frappe refuses, in tests and CI, a guest method that is neither rate
+# limited nor marked rate_limit=None, while v16.34 has no such argument at all.
+# These guest methods are cheap reads on every page load (an office shares one
+# IP), so they are marked "not rate limited" wherever Frappe knows the flag.
+NOT_RATE_LIMITED = (
+	{"rate_limit": None} if "rate_limit" in inspect.signature(frappe.whitelist).parameters else {}
+)
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], **NOT_RATE_LIMITED)  # nosemgrep: guest-whitelisted-method
 def get_session_user():
 	"""Who is signed in, or None for a guest. frappe.auth.get_logged_user
 	answers a guest with a 403, which the login page would trigger on every
@@ -20,7 +29,7 @@ def get_session_user():
 	return None if frappe.session.user == "Guest" else frappe.session.user
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], **NOT_RATE_LIMITED)  # nosemgrep: guest-whitelisted-method
 def get_login_settings():
 	"""The App Setting fields the login page needs before anyone is signed in:
 	which of the 5 built-in designs to render, plus its headline/description."""
@@ -34,7 +43,7 @@ def get_login_settings():
 	}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], **NOT_RATE_LIMITED)  # nosemgrep: guest-whitelisted-method
 def get_app_branding():
 	"""Name, logos, favicon and default theme from App Setting, for the header,
 	sidebar, browser tab and login page. Open to guests because the login page
