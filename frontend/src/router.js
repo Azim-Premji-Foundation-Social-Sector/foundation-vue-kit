@@ -10,6 +10,7 @@ import {
 } from "@/data/modules";
 import { offlineState } from "@/data/offline/state";
 import { settingsEntriesResource, findSettingsEntryByRoute } from "@/data/settingsEntries";
+import { loadListState, pickListState } from "@/data/listState";
 
 const routes = [
 	{
@@ -171,6 +172,13 @@ router.beforeEach(async (to, from) => {
 		}
 	} else {
 		setActiveModule(findModuleByPagePath(to.path) || null);
+	}
+
+	// A list opened without filters in its address (breadcrumb, sidebar, back
+	// from a form) shows the filters it was left with, as Desk does.
+	if (to.name === "DoctypeList" && !Object.keys(pickListState(to.query)).length) {
+		const saved = loadListState(to.params.doctypeRoute);
+		if (saved && Object.keys(saved).length) return { ...to, query: { ...to.query, ...saved } };
 	}
 	return true;
 });

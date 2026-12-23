@@ -354,6 +354,7 @@ import { findSettingsEntryByRoute } from "@/data/settingsEntries";
 import { linkTitle, isTitledLink, ensureTitlesForRows } from "@/data/linkTitles";
 import { setPageTitle } from "@/data/pageTitle";
 import { isTempName } from "@/data/offline/store";
+import { saveListState } from "@/data/listState";
 
 const props = defineProps({
 	doctype: { type: String, required: true },
@@ -450,8 +451,52 @@ const presetFilters = computed(() => {
 const presetLabel = computed(() => route.query.filter_label || "Filtered");
 
 function clearPresetFilters() {
-	router.replace({ query: {} });
+	const { filters: _filters, filter_label: _label, ...rest } = route.query;
+	router.replace({ query: rest });
 }
+
+// The quick filters and the search live in the address too (?quick=, ?search=),
+// so Back, a reload or coming back from a record keeps them.
+function quickFromQuery(query) {
+	try {
+		const parsed = JSON.parse(query.quick || "{}");
+		return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+	} catch {
+		return {};
+	}
+}
+function syncFromQuery(query) {
+	const quick = quickFromQuery(query);
+	for (const key of Object.keys(quickFilters)) if (!(key in quick)) delete quickFilters[key];
+	for (const [key, value] of Object.entries(quick)) if (quickFilters[key] !== value) quickFilters[key] = value;
+	const search = String(query.search || "");
+	if (searchQuery.value !== search) searchQuery.value = search;
+}
+syncFromQuery(route.query);
+
+watch(
+	() => route.query,
+	(query) => {
+		// Opening a record changes the address before this page goes: only the
+		// list's own address is read and remembered.
+		if (route.name !== "DoctypeList") return;
+		syncFromQuery(query);
+		saveListState(route.params.doctypeRoute, query);
+	},
+	{ immediate: true }
+);
+watch([() => ({ ...quickFilters }), searchQuery], () => {
+	if (route.name !== "DoctypeList") return;
+	const quick = Object.fromEntries(
+		Object.entries(quickFilters).filter(([, value]) => value != null && value !== "")
+	);
+	const { quick: _quick, search: _search, ...rest } = route.query;
+	const next = { ...rest };
+	if (Object.keys(quick).length) next.quick = JSON.stringify(quick);
+	const search = searchQuery.value.trim();
+	if (search) next.search = search;
+	if (JSON.stringify(next) !== JSON.stringify(route.query)) router.replace({ query: next });
+});
 
 // Kept in the address, so a reload, Back or a shared link shows the same list.
 // A changed filter is no longer the card's, so the card's label goes.

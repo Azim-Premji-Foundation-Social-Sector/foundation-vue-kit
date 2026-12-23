@@ -462,8 +462,12 @@ if (existingDoc) {
 		(meta) => {
 			if (!meta || loaded.value) return;
 			const start = defaultValues(fields.value);
+			const prefilledLinks = {};
 			for (const [key, value] of Object.entries(route.query)) {
-				if (fields.value.some((f) => f.fieldname === key)) start[key] = value;
+				const field = fields.value.find((f) => f.fieldname === key);
+				if (!field) continue;
+				if (field.fieldtype === "Link") prefilledLinks[key] = value;
+				else start[key] = value;
 			}
 			for (const table of tableFields.value) start[table.fieldname] = [];
 			loadValues(start);
@@ -471,6 +475,20 @@ if (existingDoc) {
 			nextTick(() => {
 				markClean();
 				scripts.afterLoad();
+				// As Desk's trigger_link_fields: a Link passed in (the "+" on a
+				// connection) is set after the load events, as a change, so its
+				// fetch_from fields fill and the form script's handler for it runs.
+				// The scripts must be in first, or the value counts as loaded.
+				if (!Object.keys(prefilledLinks).length) return;
+				const stop = watch(
+					scripts.ready,
+					(ready) => {
+						if (!ready) return;
+						nextTick(() => stop());
+						Object.assign(values, prefilledLinks);
+					},
+					{ immediate: true }
+				);
 			});
 		},
 		{ immediate: true }
