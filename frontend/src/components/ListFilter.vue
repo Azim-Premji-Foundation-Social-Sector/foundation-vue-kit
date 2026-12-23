@@ -70,6 +70,16 @@
 							aria-label="Value"
 							@update:model-value="(v) => setValue(row, v)"
 						/>
+						<LinkFilterInput
+							v-else-if="kindOf(row.field) === 'link' && (row.op === '=' || row.op === '!=')"
+							class="flex-1"
+							:doctype="byName[row.field].options"
+							:reference-doctype="doctype"
+							:fieldname="row.field"
+							:model-value="row.value ?? ''"
+							:placeholder="`Select ${byName[row.field].label || row.field}`"
+							@update:model-value="(v) => setValue(row, v)"
+						/>
 						<template v-else-if="row.op === 'between'">
 							<FormControl
 								class="flex-1"
@@ -118,12 +128,15 @@
 <script setup>
 import { computed, ref } from "vue";
 import { Button, FormControl, Popover } from "frappe-ui";
+import LinkFilterInput from "@/components/LinkFilterInput.vue";
 
 // Desk's list "Filter" button: conditions on any field of the doctype, each a
 // [field, operator, value] row the server applies with the user's permissions.
 // A row is applied as soon as it is complete, as in Desk.
 const props = defineProps({
 	fields: { type: Array, required: true },
+	// The list's doctype, for a Link field's link_filters in the record search.
+	doctype: { type: String, default: null },
 	modelValue: { type: Array, default: () => [] },
 });
 const emit = defineEmits(["update:modelValue"]);
@@ -131,7 +144,7 @@ const emit = defineEmits(["update:modelValue"]);
 // Desk can filter on these without a field in the form.
 const STANDARD = [
 	{ fieldname: "name", label: "ID", fieldtype: "Data" },
-	{ fieldname: "owner", label: "Created By", fieldtype: "Link" },
+	{ fieldname: "owner", label: "Created By", fieldtype: "Link", options: "User" },
 	{ fieldname: "creation", label: "Created On", fieldtype: "Datetime" },
 	{ fieldname: "modified", label: "Last Modified", fieldtype: "Datetime" },
 ];
@@ -165,6 +178,7 @@ function kindOf(fieldname) {
 	const type = byName.value[fieldname]?.fieldtype;
 	if (type === "Check") return "check";
 	if (type === "Select") return "select";
+	if (type === "Link" && byName.value[fieldname]?.options) return "link";
 	if (["Date", "Datetime"].includes(type)) return "date";
 	if (["Int", "Float", "Currency", "Percent", "Rating", "Duration"].includes(type)) return "number";
 	return "text";
@@ -183,6 +197,15 @@ const OPERATORS = {
 	select: [
 		["=", "Equals"],
 		["!=", "Not equals"],
+		["in", "In"],
+		["not in", "Not in"],
+		["is", "Is"],
+	],
+	link: [
+		["=", "Equals"],
+		["!=", "Not equals"],
+		["like", "Like"],
+		["not like", "Not like"],
 		["in", "In"],
 		["not in", "Not in"],
 		["is", "Is"],

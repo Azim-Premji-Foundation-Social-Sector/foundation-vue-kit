@@ -75,6 +75,14 @@
 						:aria-label="field.label"
 						:options="quickFilterOptions(field)"
 					/>
+					<LinkFilterInput
+						v-else-if="field.fieldtype === 'Link' && field.options"
+						v-model="quickFilters[field.fieldname]"
+						:doctype="field.options"
+						:reference-doctype="doctype"
+						:fieldname="field.fieldname"
+						:placeholder="field.label"
+					/>
 					<FormControl
 						v-else
 						v-model="quickFilters[field.fieldname]"
@@ -88,6 +96,7 @@
 				<ListFilter
 					:class="quickFilterFields.length && !filtersOpen ? 'max-sm:!hidden' : ''"
 					:fields="allFields"
+					:doctype="doctype"
 					:model-value="presetFilters"
 					@update:model-value="setFilters"
 				/>
@@ -337,6 +346,7 @@ import {
 import AppLayout from "@/layouts/AppLayout.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import ListFilter from "@/components/ListFilter.vue";
+import LinkFilterInput from "@/components/LinkFilterInput.vue";
 import { optionTheme } from "@/utils/statusTheme";
 import { useMeta, useListFields, useFormFields } from "@/data/useMeta";
 import { findModuleByRoute } from "@/data/modules";
@@ -456,7 +466,9 @@ const quickListFilters = computed(() => {
 		const value = quickFilters[field.fieldname];
 		if (value == null || value === "") continue;
 		if (field.fieldtype === "Check") result[field.fieldname] = Number(value);
-		else if (field.fieldtype === "Select") result[field.fieldname] = value;
+		// A picked Select or Link value is the exact one, not a "contains" search.
+		else if (field.fieldtype === "Select" || (field.fieldtype === "Link" && field.options))
+			result[field.fieldname] = value;
 		else result[field.fieldname] = ["like", `%${value}%`];
 	}
 	const q = searchQuery.value.trim();
