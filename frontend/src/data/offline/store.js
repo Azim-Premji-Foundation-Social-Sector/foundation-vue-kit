@@ -322,6 +322,8 @@ export async function linkTitles({ doctype, names }) {
 	const meta = await getMeta(doctype);
 	const titleField = meta?.title_field;
 	if (!titleField || titleField === "name") return {};
+	// The server's rule: titles only where the doctype shows them in Link fields.
+	if (!meta.show_title_field_in_link && doctype !== "User") return {};
 	const out = {};
 	for (const name of parseList(names)) {
 		const record = await getRecord(doctype, name);

@@ -366,11 +366,12 @@ def desktop_icon_sidebars():
 
 def desktop_icon_folders():
 	"""Desk's Desktop folders (a Folder or App icon with sidebar icons inside):
-	[{label, icon, shells: [casefolded sidebar names, in Desk's order]}]."""
+	[{label, icon, shells: [casefolded names the icons link to, in Desk's order]}].
+	A name is a sidebar, or on newer v16 a workspace (see folder_member_keys)."""
 	icons = visible_desktop_icons()
 	inside, own_icons = {}, {}
 	for icon in icons:
-		if icon.parent_icon and icon.link_type == "Workspace Sidebar" and icon.link_to:
+		if icon.parent_icon and icon.link_type in ("Workspace Sidebar", "Workspace") and icon.link_to:
 			inside.setdefault(icon.parent_icon, []).append(icon.link_to.casefold())
 			if icon.icon:
 				own_icons[icon.link_to.casefold()] = icon.icon
@@ -402,7 +403,8 @@ def group_desktop_folders(modules):
 	by_shell = {mod["name"].casefold(): (order, mod) for order, mod in modules if mod.get("desk")}
 	used, folded = set(), []
 	for folder in folders:
-		members = [by_shell[s] for s in folder["shells"] if s in by_shell and s not in used]
+		keys = folder_member_keys(folder["shells"], [mod for _order, mod in modules])
+		members = [by_shell[key] for key in keys if key not in used]
 		if not members:
 			continue
 		used.update(mod["name"].casefold() for _order, mod in members)
@@ -411,6 +413,25 @@ def group_desktop_folders(modules):
 		folded.append((min(order for order, _mod in members), folder_module(folder, [m for _o, m in members])))
 	kept = [(order, mod) for order, mod in modules if not (mod.get("desk") and mod["name"].casefold() in used)]
 	return kept + folded
+
+
+def folder_member_keys(targets, modules):
+	"""The Desk modules (casefolded names) a folder's icons lead to, in Desk's
+	order. An icon names a sidebar up to v16.49; the icons later versions make
+	name a workspace instead, which leads to the sidebar holding it, as Desk
+	resolves it. `modules` are the user's own, so only what they may open counts."""
+	desk = [mod for mod in modules if mod.get("desk")]
+	names = {mod["name"].casefold() for mod in desk}
+	by_workspace = {}
+	for mod in desk:
+		for page in mod.get("workspaces") or []:
+			by_workspace.setdefault(page["name"].casefold(), mod["name"].casefold())
+	keys = []
+	for target in targets:
+		key = target if target in names else by_workspace.get(target)
+		if key and key not in keys:
+			keys.append(key)
+	return keys
 
 
 def folder_module(folder, members):
@@ -1322,7 +1343,8 @@ def get_settings_entries():
 def get_link_titles(doctype: str, names: str):
 	"""Titles (title_field values) for a batch of `doctype` records, so a Link
 	value can be shown by its title instead of its ID. `names` is a JSON list.
-	Returns { name: title } for records the user may read that have a title."""
+	Returns { name: title } for records the user may read that have a title,
+	when the doctype shows titles in Link fields."""
 	names = frappe.parse_json(names) or []
 	names = [n for n in names if isinstance(n, str)][:500]
 	if not names or not frappe.db.exists("DocType", doctype):
@@ -1331,6 +1353,10 @@ def get_link_titles(doctype: str, names: str):
 	meta = frappe.get_meta(doctype)
 	title_field = meta.title_field
 	if not title_field or title_field == "name":
+		return {}
+	# As Desk: a Link shows the record's title only when its doctype ticks "Show
+	# Title in Link Fields". People are the exception: Desk names users everywhere.
+	if not meta.show_title_field_in_link and doctype != "User":
 		return {}
 
 	if meta.istable:

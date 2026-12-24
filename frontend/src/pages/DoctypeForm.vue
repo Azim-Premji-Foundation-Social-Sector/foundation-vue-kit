@@ -462,33 +462,23 @@ if (existingDoc) {
 		(meta) => {
 			if (!meta || loaded.value) return;
 			const start = defaultValues(fields.value);
-			const prefilledLinks = {};
 			for (const [key, value] of Object.entries(route.query)) {
-				const field = fields.value.find((f) => f.fieldname === key);
-				if (!field) continue;
-				if (field.fieldtype === "Link") prefilledLinks[key] = value;
-				else start[key] = value;
+				if (fields.value.some((f) => f.fieldname === key)) start[key] = value;
 			}
 			for (const table of tableFields.value) start[table.fieldname] = [];
 			loadValues(start);
 			loaded.value = true;
+			// As Desk's trigger_link_fields: the new record's filled Link fields
+			// (passed in, like the "+" on a connection, or defaults) fetch their
+			// fetch_from values and run their form-script change handlers, after
+			// onload and refresh, which already see the values.
+			const filledLinks = fields.value
+				.filter((f) => f.fieldtype === "Link" && values[f.fieldname])
+				.map((f) => f.fieldname);
 			nextTick(() => {
 				markClean();
-				scripts.afterLoad();
-				// As Desk's trigger_link_fields: a Link passed in (the "+" on a
-				// connection) is set after the load events, as a change, so its
-				// fetch_from fields fill and the form script's handler for it runs.
-				// The scripts must be in first, or the value counts as loaded.
-				if (!Object.keys(prefilledLinks).length) return;
-				const stop = watch(
-					scripts.ready,
-					(ready) => {
-						if (!ready) return;
-						nextTick(() => stop());
-						Object.assign(values, prefilledLinks);
-					},
-					{ immediate: true }
-				);
+				scripts.afterLoad(filledLinks);
+				filledLinks.forEach((link) => runFetchFrom(link));
 			});
 		},
 		{ immediate: true }

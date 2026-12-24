@@ -182,3 +182,28 @@ class TestApi(IntegrationTestCase):
 		api.remove_number_card(module.name, workspace.name, "Open Todos")
 		self.assertEqual(frappe.get_doc("Workspace", workspace.name).number_cards, [])
 		self.assertTrue(frappe.db.exists("Number Card", card["name"]))
+
+	def test_link_titles_only_where_desk_shows_them(self):
+		# Note has a title field but doesn't tick "Show Title in Link Fields":
+		# Desk shows its ID in a Link, so no title comes back.
+		note = frappe.get_doc({"doctype": "Note", "title": "Kit link title test"}).insert()
+		self.assertEqual(api.get_link_titles("Note", frappe.as_json([note.name])), {})
+
+	def test_link_titles_name_users(self):
+		self.assertEqual(
+			api.get_link_titles("User", frappe.as_json(["Administrator"])), {"Administrator": "Administrator"}
+		)
+
+	def test_folder_icons_lead_to_sidebars_or_their_workspaces(self):
+		# Up to v16.49 a folder's icons name sidebars; later ones name workspaces,
+		# which lead to the sidebar that holds them. Unknown names lead nowhere.
+		modules = [
+			{"name": "Custom Workspaces", "desk": True, "workspaces": [{"name": "Health"}, {"name": "Master"}]},
+			{"name": "Health Notes", "desk": True, "workspaces": [{"name": "Health Notes"}]},
+			{"name": "Own Module", "desk": False, "workspaces": [{"name": "Reports"}]},
+		]
+		self.assertEqual(
+			api.folder_member_keys(["health", "master", "health notes", "system", "reports"], modules),
+			["custom workspaces", "health notes"],
+		)
+		self.assertEqual(api.folder_member_keys(["health notes"], modules), ["health notes"])

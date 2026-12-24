@@ -212,7 +212,14 @@ function sidebarRoute(sidebar) {
 	const own = mods.find((m) => m.desk && m.name.toLowerCase() === key);
 	if (own) return moduleHomeRoute(own);
 	const folder = mods.find((m) => m.members && key in m.members);
-	if (!folder) return { name: "Home" };
+	if (!folder) {
+		// Newer v16 links a Desktop Icon to a workspace, not its sidebar: open
+		// that workspace in the module that holds it.
+		const holder = mods.find((m) => (m.workspaces || []).some((w) => w.name.toLowerCase() === key));
+		if (!holder) return { name: "Home" };
+		const workspace = holder.workspaces.find((w) => w.name.toLowerCase() === key);
+		return { name: "ModulePage", params: { moduleName: holder.name, workspaceName: workspace.name } };
+	}
 	const workspace = folder.members[key];
 	return workspace
 		? { name: "ModulePage", params: { moduleName: folder.name, workspaceName: workspace } }

@@ -930,6 +930,8 @@ export function useClientScripts({ doctype, isNew, name, values, metaResource, r
 	// --- Load, save -----------------------------------------------------------------------
 	let setupDone = false;
 	let loadPending = false;
+	// Link fields a new record came with: their change runs after the load events.
+	let linkTriggers = [];
 
 	async function runRefresh() {
 		refreshing = true;
@@ -952,6 +954,12 @@ export function useClientScripts({ doctype, isNew, name, values, metaResource, r
 		}
 		await runRefresh();
 		if (first) await trigger("onload_post_render");
+		// Desk's trigger_link_fields: a new record's filled Link fields (passed
+		// in, or defaults) run their change handlers once the form is up.
+		const fieldnames = linkTriggers;
+		linkTriggers = [];
+		fieldnames.forEach((fieldname) => fire({ kind: "field", fieldname }));
+		await queue;
 	}
 
 	const canRun = () => active && !!metaResource.data;
@@ -963,7 +971,9 @@ export function useClientScripts({ doctype, isNew, name, values, metaResource, r
 	}
 
 	// The record is loaded (or reloaded after a save) and the form is clean.
-	function afterLoad() {
+	// `links`: a new record's filled Link fields, whose change handlers run next.
+	function afterLoad(links = []) {
+		linkTriggers = links;
 		loadPending = true;
 		if (canRun()) runLoadEvents();
 	}
